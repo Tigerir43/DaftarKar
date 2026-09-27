@@ -215,3 +215,15 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#8
 .ad-steps li span{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Installer: result summary, collapsible checks, sticky action bar */
+.ad-install-result{display:grid;gap:4px}
+.ad-btn--lg{min-height:54px;font-size:16px;border-radius:13px}
+#pt-install-continue{margin-bottom:18px}
+.ad-check-details{border:1px solid var(--line);border-radius:12px;padding:4px 14px;background:rgba(255,255,255,.02)}
+.ad-check-details summary{cursor:pointer;padding:10px 0;font-weight:700;color:#c4cee8;font-size:14px}
+.ad-check-details .ad-checks{margin:0 0 8px}
+.ad-checks__icon{width:34px;text-align:center}
+.ad-install-bar{position:fixed;inset-inline:0;bottom:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(8,17,42,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line2);color:var(--ok);font-size:14px;font-weight:700}
+.ad-has-bar{padding-bottom:96px}
+@media (max-width:640px){.ad-install-bar span{display:none}.ad-install-bar .ad-btn{width:100%;min-height:50px}}

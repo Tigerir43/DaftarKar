@@ -199,6 +199,8 @@ if ($step === 'setup' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 
 $base = rtrim(pt_base_path(), '/');
+$checkUrl = $base . '/install/';
+$setupUrl = $base . '/install/?step=setup';
 ?>
 <!doctype html>
 <html lang="fa-IR" dir="rtl">
@@ -210,7 +212,7 @@ $base = rtrim(pt_base_path(), '/');
 <link rel="icon" href="<?= e($base . '/assets/images/favicon.svg') ?>" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e($base . '/assets/css/admin.css') ?>">
 </head>
-<body class="ad ad-auth">
+<body class="ad ad-auth<?= $step === 'check' && $ready ? ' ad-has-bar' : '' ?>">
 <main class="ad-auth__box ad-auth__box--wide">
     <div class="ad-auth__brand"><?= logo_mark(52) ?><h1>نصب وب‌سایت پینگتو</h1><p>نسخه مستقل (بدون وردپرس) — Sora Digital</p></div>
 
@@ -237,21 +239,48 @@ $base = rtrim(pt_base_path(), '/');
             <a class="ad-btn ad-btn--ghost" href="<?= e($base . '/') ?>">مشاهده سایت</a>
         </div>
     <?php elseif ($step === 'check') : ?>
-        <table class="ad-checks">
-            <?php foreach ($checks as [$label, $ok, $required]) : ?>
-                <tr>
-                    <td><?= e($label) ?><?= $required ? '' : ' <span class="ad-muted ad-small">(اختیاری)</span>' ?></td>
-                    <td style="text-align:left"><?= $ok ? '<span class="ok">✓</span>' : ($required ? '<span class="bad">✕</span>' : '<span class="opt">!</span>') ?></td>
-                </tr>
-            <?php endforeach; ?>
-        </table>
+        <?php
+        $failedRequired = array_filter($checks, static fn ($c) => $c[2] && !$c[1]);
+        $failedOptional = array_filter($checks, static fn ($c) => !$c[2] && !$c[1]);
+        ?>
+        <?php /* Result + action first, so the Continue button is visible without scrolling. */ ?>
         <?php if ($ready) : ?>
-            <a class="ad-btn ad-btn--primary ad-btn--block" href="?step=setup">ادامه نصب</a>
+            <div class="ad-alert ad-alert--success ad-install-result" role="status">
+                <strong>✓ سرور شما همه پیش‌نیازهای الزامی را دارد.</strong>
+                <?php if ($failedOptional) : ?>
+                    <span><?= e(fa_num(count($failedOptional))) ?> مورد اختیاری در دسترس نیست؛ نصب بدون مشکل انجام می‌شود.</span>
+                <?php endif; ?>
+            </div>
+            <a class="ad-btn ad-btn--primary ad-btn--block ad-btn--lg" id="pt-install-continue" href="<?= e($setupUrl) ?>">ادامه نصب ←</a>
         <?php else : ?>
-            <div class="ad-alert ad-alert--error">موارد الزامی بالا را برطرف کنید (نسخه PHP را از «Select PHP Version» در cPanel تغییر دهید و دسترسی پوشه‌ها را ۷۵۵ قرار دهید)، سپس صفحه را بازخوانی کنید.</div>
+            <div class="ad-alert ad-alert--error" role="alert">
+                <strong>✕ <?= e(fa_num(count($failedRequired))) ?> پیش‌نیاز الزامی برقرار نیست.</strong>
+                <span>موارد قرمز زیر را برطرف کنید (نسخه PHP را از «Select PHP Version» در cPanel تغییر دهید و دسترسی پوشه‌ها را ۷۵۵ قرار دهید)، سپس صفحه را بازخوانی کنید.</span>
+            </div>
+            <a class="ad-btn ad-btn--ghost ad-btn--block" href="<?= e($checkUrl) ?>">بررسی مجدد</a>
+        <?php endif; ?>
+
+        <details class="ad-check-details"<?= $ready && !$failedOptional ? '' : ' open' ?>>
+            <summary>جزئیات بررسی سرور (<?= e(fa_num(count($checks) - count($failedRequired) - count($failedOptional))) ?> از <?= e(fa_num(count($checks))) ?> مورد)</summary>
+            <table class="ad-checks">
+                <?php foreach ($checks as [$label, $ok, $required]) : ?>
+                    <tr>
+                        <td class="ad-checks__icon"><?= $ok ? '<span class="ok" aria-label="موفق">✓</span>' : ($required ? '<span class="bad" aria-label="ناموفق">✕</span>' : '<span class="opt" aria-label="اختیاری">!</span>') ?></td>
+                        <td><?= e($label) ?><?= $required ? '' : ' <span class="ad-muted ad-small">(اختیاری)</span>' ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </details>
+
+        <?php if ($ready) : ?>
+            <?php /* Always-visible action bar (desktop + mobile). */ ?>
+            <div class="ad-install-bar">
+                <span>همه پیش‌نیازها برقرار است</span>
+                <a class="ad-btn ad-btn--primary" href="<?= e($setupUrl) ?>">ادامه نصب ←</a>
+            </div>
         <?php endif; ?>
     <?php else : ?>
-        <form method="post" action="?step=setup" class="ad-form" autocomplete="off">
+        <form method="post" action="<?= e($setupUrl) ?>" class="ad-form" autocomplete="off">
             <?= Csrf::field() ?>
             <fieldset class="ad-fieldset">
                 <legend>اطلاعات سایت</legend>
