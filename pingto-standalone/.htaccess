@@ -1,0 +1,117 @@
+# =============================================================================
+# Pingto standalone — Apache configuration for shared cPanel hosting
+# =============================================================================
+
+Options -Indexes -MultiViews
+DirectoryIndex index.php index.html
+ServerSignature Off
+AddDefaultCharset UTF-8
+
+<IfModule mod_mime.c>
+    AddType font/woff2 .woff2
+    AddType image/webp .webp
+    AddType image/svg+xml .svg
+    AddType image/x-icon .ico
+    AddType application/manifest+json .webmanifest
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# Routing + access control
+# ---------------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # If the site lives in a sub-folder and URLs 404, set it here, e.g.:
+    # RewriteBase /pingto/
+
+    # Optional: force HTTPS (uncomment after SSL is active).
+    # RewriteCond %{HTTPS} !=on
+    # RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Private application folders are never web-accessible.
+    RewriteRule ^(app|config|database|storage|tools)(/|$) - [F,L]
+
+    # Hidden files (.git, .env, .htaccess, ...) except .well-known (SSL validation).
+    RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+
+    # Only the uploads folder of /public is served directly.
+    RewriteRule ^public/(?!uploads/) - [F,L]
+
+    # Never execute scripts from upload / asset folders.
+    RewriteRule ^(public/uploads|assets)/.*\.(php\d?|phtml|phar|pht|phps|shtml|cgi|pl|py|sh|asp|aspx|jsp)$ - [F,NC,L]
+
+    # Admin panel front controller.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^admin(/.*)?$ admin/index.php [L,QSA]
+
+    # Public front controller.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L,QSA]
+</IfModule>
+
+# Sensitive file types anywhere in the tree.
+<FilesMatch "(?i)\.(sql|gz|lock|log|md|dist|bak|old|orig|ini|sh|zip|tmp|env|yml|yaml|neon|json|xml\.dist)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+
+# ---------------------------------------------------------------------------
+# Security headers (PHP sends its own on dynamic pages; these cover files)
+# ---------------------------------------------------------------------------
+<IfModule mod_headers.c>
+    Header unset X-Powered-By
+    Header setifempty X-Content-Type-Options "nosniff"
+    Header setifempty X-Frame-Options "SAMEORIGIN"
+    Header setifempty Referrer-Policy "strict-origin-when-cross-origin"
+    Header setifempty Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+
+    <FilesMatch "\.(css|js|woff2|svg|png|jpe?g|webp|gif|ico|webmanifest)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# Browser caching (static assets are versioned with ?v=hash)
+# ---------------------------------------------------------------------------
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType application/javascript "access plus 1 year"
+    ExpiresByType text/javascript "access plus 1 year"
+    ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType image/webp "access plus 1 year"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/jpeg "access plus 1 year"
+    ExpiresByType image/gif "access plus 1 year"
+    ExpiresByType image/x-icon "access plus 1 year"
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# Compression
+# ---------------------------------------------------------------------------
+<IfModule mod_brotli.c>
+    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/xml application/xml application/javascript text/javascript application/json application/ld+json application/manifest+json image/svg+xml
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml application/xml application/javascript text/javascript application/json application/ld+json application/manifest+json image/svg+xml
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# PHP settings (only applied when PHP runs as an Apache module)
+# ---------------------------------------------------------------------------
+<IfModule mod_php.c>
+    php_flag display_errors Off
+    php_flag expose_php Off
+    php_value upload_max_filesize 8M
+    php_value post_max_size 10M
+    php_flag session.cookie_httponly On
+    php_flag session.use_strict_mode On
+</IfModule>
