@@ -209,34 +209,35 @@ $setupUrl = $base . '/install/?step=setup';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>نصب پینگتو</title>
-<link rel="icon" href="<?= e($base . '/assets/images/favicon.svg') ?>" type="image/svg+xml">
-<link rel="stylesheet" href="<?= e($base . '/assets/css/admin.css') ?>">
+<link rel="icon" href="<?= e(url('assets/images/favicon.svg')) ?>" type="image/svg+xml">
+<?php /* Versioned URL: assets are cached as "immutable", which Firefox honours even on reload. */ ?>
+<link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>">
 </head>
-<body class="ad ad-auth<?= $step === 'check' && $ready ? ' ad-has-bar' : '' ?>">
-<main class="ad-auth__box ad-auth__box--wide">
-    <div class="ad-auth__brand"><?= logo_mark(52) ?><h1>نصب وب‌سایت پینگتو</h1><p>نسخه مستقل (بدون وردپرس) — Sora Digital</p></div>
+<body class="pa pa-auth<?= $step === 'check' && $ready ? ' pa-has-bar' : '' ?>">
+<main class="pa-auth__box pa-auth__box--wide">
+    <div class="pa-auth__brand"><?= logo_mark(52) ?><h1>نصب وب‌سایت پینگتو</h1><p>نسخه مستقل (بدون وردپرس) — Sora Digital</p></div>
 
-    <ol class="ad-steps">
+    <ol class="pa-steps">
         <li class="<?= $step === 'check' ? 'is-active' : 'is-done' ?>">۱ <span>بررسی سرور</span></li>
         <li class="<?= $done ? 'is-done' : ($step === 'setup' ? 'is-active' : '') ?>">۲ <span>پایگاه داده و مدیر</span></li>
         <li class="<?= $done ? 'is-active' : '' ?>">۳ <span>پایان</span></li>
     </ol>
 
     <?php foreach ($errors as $err) : ?>
-        <div class="ad-alert ad-alert--error" role="alert"><?= e($err) ?></div>
+        <div class="pa-alert pa-alert--error" role="alert"><?= e($err) ?></div>
     <?php endforeach; ?>
 
     <?php if ($done) : ?>
-        <div class="ad-alert ad-alert--success">نصب با موفقیت انجام شد و نصب‌کننده قفل شد.</div>
-        <ul class="ad-list ad-list--check">
+        <div class="pa-alert pa-alert--success">نصب با موفقیت انجام شد و نصب‌کننده قفل شد.</div>
+        <ul class="pa-list pa-list--check">
             <li>جداول پایگاه داده ساخته و محتوای پیش‌فرض وارد شد.</li>
             <li>فایل تنظیمات <code>config/config.php</code> ایجاد شد.</li>
             <li>فایل <code>storage/install.lock</code> ساخته شد و مسیر <code>/install</code> غیرقابل دسترس است.</li>
             <li>برای امنیت بیشتر می‌توانید پوشه <code>install</code> را از هاست حذف کنید.</li>
         </ul>
-        <div class="ad-actions" style="padding:0">
-            <a class="ad-btn ad-btn--primary" href="<?= e($base . '/admin/login') ?>">ورود به پنل مدیریت</a>
-            <a class="ad-btn ad-btn--ghost" href="<?= e($base . '/') ?>">مشاهده سایت</a>
+        <div class="pa-actions" style="padding:0">
+            <a class="pa-btn pa-btn--primary" href="<?= e($base . '/admin/login') ?>">ورود به پنل مدیریت</a>
+            <a class="pa-btn pa-btn--ghost" href="<?= e($base . '/') ?>">مشاهده سایت</a>
         </div>
     <?php elseif ($step === 'check') : ?>
         <?php
@@ -245,28 +246,28 @@ $setupUrl = $base . '/install/?step=setup';
         ?>
         <?php /* Result + action first, so the Continue button is visible without scrolling. */ ?>
         <?php if ($ready) : ?>
-            <div class="ad-alert ad-alert--success ad-install-result" role="status">
+            <div class="pa-alert pa-alert--success pa-install-result" role="status">
                 <strong>✓ سرور شما همه پیش‌نیازهای الزامی را دارد.</strong>
                 <?php if ($failedOptional) : ?>
                     <span><?= e(fa_num(count($failedOptional))) ?> مورد اختیاری در دسترس نیست؛ نصب بدون مشکل انجام می‌شود.</span>
                 <?php endif; ?>
             </div>
-            <a class="ad-btn ad-btn--primary ad-btn--block ad-btn--lg" id="pt-install-continue" href="<?= e($setupUrl) ?>">ادامه نصب ←</a>
+            <a class="pa-btn pa-btn--primary pa-btn--block pa-btn--lg" id="pt-install-continue" href="<?= e($setupUrl) ?>">ادامه نصب ←</a>
         <?php else : ?>
-            <div class="ad-alert ad-alert--error" role="alert">
+            <div class="pa-alert pa-alert--error" role="alert">
                 <strong>✕ <?= e(fa_num(count($failedRequired))) ?> پیش‌نیاز الزامی برقرار نیست.</strong>
                 <span>موارد قرمز زیر را برطرف کنید (نسخه PHP را از «Select PHP Version» در cPanel تغییر دهید و دسترسی پوشه‌ها را ۷۵۵ قرار دهید)، سپس صفحه را بازخوانی کنید.</span>
             </div>
-            <a class="ad-btn ad-btn--ghost ad-btn--block" href="<?= e($checkUrl) ?>">بررسی مجدد</a>
+            <a class="pa-btn pa-btn--ghost pa-btn--block" href="<?= e($checkUrl) ?>">بررسی مجدد</a>
         <?php endif; ?>
 
-        <details class="ad-check-details"<?= $ready && !$failedOptional ? '' : ' open' ?>>
+        <details class="pa-check-details"<?= $ready && !$failedOptional ? '' : ' open' ?>>
             <summary>جزئیات بررسی سرور (<?= e(fa_num(count($checks) - count($failedRequired) - count($failedOptional))) ?> از <?= e(fa_num(count($checks))) ?> مورد)</summary>
-            <table class="ad-checks">
+            <table class="pa-checks">
                 <?php foreach ($checks as [$label, $ok, $required]) : ?>
                     <tr>
-                        <td class="ad-checks__icon"><?= $ok ? '<span class="ok" aria-label="موفق">✓</span>' : ($required ? '<span class="bad" aria-label="ناموفق">✕</span>' : '<span class="opt" aria-label="اختیاری">!</span>') ?></td>
-                        <td><?= e($label) ?><?= $required ? '' : ' <span class="ad-muted ad-small">(اختیاری)</span>' ?></td>
+                        <td class="pa-checks__icon"><?= $ok ? '<span class="ok" aria-label="موفق">✓</span>' : ($required ? '<span class="bad" aria-label="ناموفق">✕</span>' : '<span class="opt" aria-label="اختیاری">!</span>') ?></td>
+                        <td><?= e($label) ?><?= $required ? '' : ' <span class="pa-muted pa-small">(اختیاری)</span>' ?></td>
                     </tr>
                 <?php endforeach; ?>
             </table>
@@ -274,43 +275,43 @@ $setupUrl = $base . '/install/?step=setup';
 
         <?php if ($ready) : ?>
             <?php /* Always-visible action bar (desktop + mobile). */ ?>
-            <div class="ad-install-bar">
+            <div class="pa-install-bar">
                 <span>همه پیش‌نیازها برقرار است</span>
-                <a class="ad-btn ad-btn--primary" href="<?= e($setupUrl) ?>">ادامه نصب ←</a>
+                <a class="pa-btn pa-btn--primary" href="<?= e($setupUrl) ?>">ادامه نصب ←</a>
             </div>
         <?php endif; ?>
     <?php else : ?>
-        <form method="post" action="<?= e($setupUrl) ?>" class="ad-form" autocomplete="off">
+        <form method="post" action="<?= e($setupUrl) ?>" class="pa-form" autocomplete="off">
             <?= Csrf::field() ?>
-            <fieldset class="ad-fieldset">
+            <fieldset class="pa-fieldset">
                 <legend>اطلاعات سایت</legend>
-                <div class="ad-cols">
-                    <div class="ad-field"><label class="ad-label" for="site_url">آدرس سایت</label><input type="text" id="site_url" name="site_url" value="<?= e($old['site_url']) ?>" required dir="ltr"><p class="ad-desc">بدون / انتهایی. مثال: https://pingto.ir</p></div>
-                    <div class="ad-field"><label class="ad-label" for="site_name">نام سایت</label><input type="text" id="site_name" name="site_name" value="<?= e($old['site_name']) ?>" required maxlength="60"></div>
+                <div class="pa-cols">
+                    <div class="pa-field"><label class="pa-label" for="site_url">آدرس سایت</label><input type="text" id="site_url" name="site_url" value="<?= e($old['site_url']) ?>" required dir="ltr"><p class="pa-desc">بدون / انتهایی. مثال: https://pingto.ir</p></div>
+                    <div class="pa-field"><label class="pa-label" for="site_name">نام سایت</label><input type="text" id="site_name" name="site_name" value="<?= e($old['site_name']) ?>" required maxlength="60"></div>
                 </div>
             </fieldset>
-            <fieldset class="ad-fieldset">
+            <fieldset class="pa-fieldset">
                 <legend>پایگاه داده MySQL</legend>
-                <p class="ad-desc">ابتدا در cPanel از بخش «MySQL® Databases» یک پایگاه داده و کاربر بسازید و کاربر را با دسترسی ALL PRIVILEGES به پایگاه داده اضافه کنید.</p>
-                <div class="ad-cols">
-                    <div class="ad-field"><label class="ad-label" for="db_name">نام پایگاه داده</label><input type="text" id="db_name" name="db_name" value="<?= e($old['db_name']) ?>" required dir="ltr" placeholder="cpaneluser_pingto"></div>
-                    <div class="ad-field"><label class="ad-label" for="db_user">نام کاربری پایگاه داده</label><input type="text" id="db_user" name="db_user" value="<?= e($old['db_user']) ?>" required dir="ltr"></div>
-                    <div class="ad-field"><label class="ad-label" for="db_pass">رمز عبور پایگاه داده</label><input type="password" id="db_pass" name="db_pass" dir="ltr" autocomplete="new-password"></div>
-                    <div class="ad-field"><label class="ad-label" for="db_host">میزبان (Host)</label><input type="text" id="db_host" name="db_host" value="<?= e($old['db_host']) ?>" required dir="ltr"></div>
-                    <div class="ad-field"><label class="ad-label" for="db_port">پورت</label><input type="text" id="db_port" name="db_port" value="<?= e($old['db_port']) ?>" required dir="ltr" inputmode="numeric"></div>
-                    <div class="ad-field"><label class="ad-label" for="db_prefix">پیشوند جداول</label><input type="text" id="db_prefix" name="db_prefix" value="<?= e($old['db_prefix']) ?>" dir="ltr" maxlength="12"></div>
+                <p class="pa-desc">ابتدا در cPanel از بخش «MySQL® Databases» یک پایگاه داده و کاربر بسازید و کاربر را با دسترسی ALL PRIVILEGES به پایگاه داده اضافه کنید.</p>
+                <div class="pa-cols">
+                    <div class="pa-field"><label class="pa-label" for="db_name">نام پایگاه داده</label><input type="text" id="db_name" name="db_name" value="<?= e($old['db_name']) ?>" required dir="ltr" placeholder="cpaneluser_pingto"></div>
+                    <div class="pa-field"><label class="pa-label" for="db_user">نام کاربری پایگاه داده</label><input type="text" id="db_user" name="db_user" value="<?= e($old['db_user']) ?>" required dir="ltr"></div>
+                    <div class="pa-field"><label class="pa-label" for="db_pass">رمز عبور پایگاه داده</label><input type="password" id="db_pass" name="db_pass" dir="ltr" autocomplete="new-password"></div>
+                    <div class="pa-field"><label class="pa-label" for="db_host">میزبان (Host)</label><input type="text" id="db_host" name="db_host" value="<?= e($old['db_host']) ?>" required dir="ltr"></div>
+                    <div class="pa-field"><label class="pa-label" for="db_port">پورت</label><input type="text" id="db_port" name="db_port" value="<?= e($old['db_port']) ?>" required dir="ltr" inputmode="numeric"></div>
+                    <div class="pa-field"><label class="pa-label" for="db_prefix">پیشوند جداول</label><input type="text" id="db_prefix" name="db_prefix" value="<?= e($old['db_prefix']) ?>" dir="ltr" maxlength="12"></div>
                 </div>
             </fieldset>
-            <fieldset class="ad-fieldset">
+            <fieldset class="pa-fieldset">
                 <legend>حساب مدیر اصلی</legend>
-                <div class="ad-cols">
-                    <div class="ad-field"><label class="ad-label" for="username">نام کاربری</label><input type="text" id="username" name="username" value="<?= e($old['username']) ?>" required dir="ltr" pattern="[A-Za-z0-9_.\-]{3,40}" autocomplete="username"></div>
-                    <div class="ad-field"><label class="ad-label" for="email">ایمیل (اختیاری)</label><input type="email" id="email" name="email" value="<?= e($old['email']) ?>" dir="ltr"></div>
-                    <div class="ad-field"><label class="ad-label" for="password">رمز عبور</label><input type="password" id="password" name="password" required minlength="<?= Auth::MIN_PASSWORD ?>" dir="ltr" autocomplete="new-password"><p class="ad-desc">حداقل <?= e(fa_num(Auth::MIN_PASSWORD)) ?> کاراکتر، ترکیب حروف و اعداد.</p></div>
-                    <div class="ad-field"><label class="ad-label" for="password2">تکرار رمز عبور</label><input type="password" id="password2" name="password2" required dir="ltr" autocomplete="new-password"></div>
+                <div class="pa-cols">
+                    <div class="pa-field"><label class="pa-label" for="username">نام کاربری</label><input type="text" id="username" name="username" value="<?= e($old['username']) ?>" required dir="ltr" pattern="[A-Za-z0-9_.\-]{3,40}" autocomplete="username"></div>
+                    <div class="pa-field"><label class="pa-label" for="email">ایمیل (اختیاری)</label><input type="email" id="email" name="email" value="<?= e($old['email']) ?>" dir="ltr"></div>
+                    <div class="pa-field"><label class="pa-label" for="password">رمز عبور</label><input type="password" id="password" name="password" required minlength="<?= Auth::MIN_PASSWORD ?>" dir="ltr" autocomplete="new-password"><p class="pa-desc">حداقل <?= e(fa_num(Auth::MIN_PASSWORD)) ?> کاراکتر، ترکیب حروف و اعداد.</p></div>
+                    <div class="pa-field"><label class="pa-label" for="password2">تکرار رمز عبور</label><input type="password" id="password2" name="password2" required dir="ltr" autocomplete="new-password"></div>
                 </div>
             </fieldset>
-            <button type="submit" class="ad-btn ad-btn--primary ad-btn--block">نصب پینگتو</button>
+            <button type="submit" class="pa-btn pa-btn--primary pa-btn--block">نصب پینگتو</button>
         </form>
     <?php endif; ?>
 </main>

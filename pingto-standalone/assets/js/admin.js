@@ -29,7 +29,7 @@
 	});
 
 	/* Color fields: show hex ----------------------------------------------- */
-	doc.querySelectorAll('.ad-color input').forEach(function (input) {
+	doc.querySelectorAll('.pa-color input').forEach(function (input) {
 		input.addEventListener('input', function () {
 			input.nextElementSibling.textContent = input.value;
 		});
@@ -38,7 +38,7 @@
 	/* Image preview -------------------------------------------------------- */
 	doc.querySelectorAll('[data-image-input]').forEach(function (input) {
 		input.addEventListener('change', function () {
-			var box = input.closest('.ad-image').querySelector('.ad-image__preview');
+			var box = input.closest('.pa-image').querySelector('.pa-image__preview');
 			if (input.files && input.files[0] && /^image\//.test(input.files[0].type)) {
 				var img = doc.createElement('img');
 				img.alt = '';
@@ -72,7 +72,7 @@
 	doc.querySelectorAll('[data-counter]').forEach(function (input) {
 		var limit = parseInt(input.getAttribute('data-counter'), 10);
 		var out = doc.createElement('span');
-		out.className = 'ad-counter';
+		out.className = 'pa-counter';
 		input.insertAdjacentElement('afterend', out);
 		function upd() {
 			out.textContent = input.value.length + ' / ' + limit;
@@ -128,7 +128,7 @@
 				rows.insertBefore(row, row.previousElementSibling);
 			} else if (btn && btn.hasAttribute('data-down') && row.nextElementSibling) {
 				rows.insertBefore(row.nextElementSibling, row);
-			} else if (!btn && e.target.closest('.ad-row__head')) {
+			} else if (!btn && e.target.closest('.pa-row__head')) {
 				row.classList.toggle('is-collapsed');
 			}
 		});
@@ -184,8 +184,8 @@
 
 	doc.querySelectorAll('[data-rte]').forEach(function (rte) {
 		var ta = rte.querySelector('textarea');
-		var preview = rte.querySelector('.ad-rte__preview');
-		rte.querySelector('.ad-rte__bar').addEventListener('click', function (e) {
+		var preview = rte.querySelector('.pa-rte__preview');
+		rte.querySelector('.pa-rte__bar').addEventListener('click', function (e) {
 			var btn = e.target.closest('[data-cmd]');
 			if (!btn) { return; }
 			var cmd = btn.getAttribute('data-cmd');

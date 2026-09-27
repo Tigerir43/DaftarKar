@@ -392,8 +392,8 @@ final class Crud
         $v = $row[$key] ?? '';
         $f = $def['fields'][$key] ?? ['type' => 'text'];
         return match (true) {
-            $f['type'] === 'checkbox' => (int) $v === 1 ? '<span class="ad-badge ad-badge--ok">بله</span>' : '<span class="ad-badge">خیر</span>',
-            $f['type'] === 'image'    => upload_url((string) $v) !== '' ? '<img class="ad-thumb" src="' . e(upload_url((string) $v)) . '" alt="">' : '<span class="ad-muted">—</span>',
+            $f['type'] === 'checkbox' => (int) $v === 1 ? '<span class="pa-badge pa-badge--ok">بله</span>' : '<span class="pa-badge">خیر</span>',
+            $f['type'] === 'image'    => upload_url((string) $v) !== '' ? '<img class="pa-thumb" src="' . e(upload_url((string) $v)) . '" alt="">' : '<span class="pa-muted">—</span>',
             $f['type'] === 'select'   => e((string) ($f['choices'][(string) $v] ?? $v)),
             $f['type'] === 'date', $f['type'] === 'datetime' => '<span title="' . e((string) $v) . '">' . e(fa_date((string) $v)) . '</span>',
             default                   => e(mb_strimwidth((string) $v, 0, 90, '…')),

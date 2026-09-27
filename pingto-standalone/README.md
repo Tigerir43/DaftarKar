@@ -165,6 +165,7 @@ Upload the new files over the old ones **except** `config/config.php`,
 | Installer says a folder is not writable | Set `config/`, `storage/` (and sub-folders) and `public/uploads/` to `755`. |
 | Images are not converted to WebP | Enable the `gd` extension in «Select PHP Version». |
 | Forgot admin password | phpMyAdmin → `pt_admins` → put a new hash generated with `php -r 'echo password_hash("NewPass123", PASSWORD_DEFAULT);'` into `password_hash`. |
+| A button or panel is missing in one browser only | Clear that browser's cache (Ctrl+F5). Admin/installer classes use the `pa-` prefix because ad blockers (EasyList: `##.ad-btn`, `##.ad-card`, …) hide anything named `ad-*`; `tools/build.php` refuses to build if such class names reappear. |
 | Reinstall | Delete `config/config.php` and `storage/install.lock` and drop the tables (or use another prefix). |
 
 ## Credits

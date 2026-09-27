@@ -47,39 +47,39 @@ $isActive = static function (string $slug) use ($path): bool {
 <link rel="preload" href="<?= e(url('assets/fonts/Vazirmatn-Variable.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>">
 </head>
-<body class="ad">
+<body class="pa">
 <?php if ($admin) : ?>
-<input type="checkbox" id="ad-nav-toggle" class="ad-nav-toggle" hidden>
-<aside class="ad-side">
-    <a class="ad-brand" href="<?= e(admin_url()) ?>"><?= logo_mark(34) ?><span>پنل پینگتو</span></a>
-    <nav class="ad-nav" aria-label="منوی مدیریت">
+<input type="checkbox" id="pa-nav-toggle" class="pa-nav-toggle" hidden>
+<aside class="pa-side">
+    <a class="pa-brand" href="<?= e(admin_url()) ?>"><?= logo_mark(34) ?><span>پنل پینگتو</span></a>
+    <nav class="pa-nav" aria-label="منوی مدیریت">
         <?php foreach ($nav as [$slug, $label, $ic]) : ?>
             <a href="<?= e(admin_url($slug)) ?>"<?= $isActive($slug) ? ' class="is-active" aria-current="page"' : '' ?>><?= icon($ic, 18) ?><span><?= e($label) ?></span></a>
         <?php endforeach; ?>
     </nav>
-    <div class="ad-side__foot">
-        <a class="ad-btn ad-btn--ghost ad-btn--sm ad-btn--block" href="<?= e(url('/')) ?>" target="_blank" rel="noopener"><?= icon('external', 16) ?>مشاهده سایت</a>
-        <p class="ad-credit">Pingto v<?= e(PT_VERSION) ?> — <a href="https://soradigital.ir" target="_blank" rel="noopener">Sora Digital</a></p>
+    <div class="pa-side__foot">
+        <a class="pa-btn pa-btn--ghost pa-btn--sm pa-btn--block" href="<?= e(url('/')) ?>" target="_blank" rel="noopener"><?= icon('external', 16) ?>مشاهده سایت</a>
+        <p class="pa-credit">Pingto v<?= e(PT_VERSION) ?> — <a href="https://soradigital.ir" target="_blank" rel="noopener">Sora Digital</a></p>
     </div>
 </aside>
-<label for="ad-nav-toggle" class="ad-overlay" aria-hidden="true"></label>
+<label for="pa-nav-toggle" class="pa-overlay" aria-hidden="true"></label>
 <?php endif; ?>
 
-<div class="ad-main<?= $admin ? '' : ' ad-main--full' ?>">
+<div class="pa-main<?= $admin ? '' : ' pa-main--full' ?>">
     <?php if ($admin) : ?>
-        <header class="ad-top">
-            <label for="ad-nav-toggle" class="ad-burger" aria-label="منو"><?= icon('menu', 22) ?></label>
-            <div class="ad-top__user"><?= icon('user', 18) ?><span><?= e((string) ($admin['display_name'] ?: $admin['username'])) ?></span></div>
-            <form method="post" action="<?= e(admin_url('logout')) ?>" class="ad-top__logout">
+        <header class="pa-top">
+            <label for="pa-nav-toggle" class="pa-burger" aria-label="منو"><?= icon('menu', 22) ?></label>
+            <div class="pa-top__user"><?= icon('user', 18) ?><span><?= e((string) ($admin['display_name'] ?: $admin['username'])) ?></span></div>
+            <form method="post" action="<?= e(admin_url('logout')) ?>" class="pa-top__logout">
                 <?= Csrf::field() ?>
-                <button type="submit" class="ad-btn ad-btn--ghost ad-btn--sm"><?= icon('logout', 16) ?>خروج</button>
+                <button type="submit" class="pa-btn pa-btn--ghost pa-btn--sm"><?= icon('logout', 16) ?>خروج</button>
             </form>
         </header>
     <?php endif; ?>
 
-    <main class="ad-content">
+    <main class="pa-content">
         <?php foreach ($flash as [$type, $msg]) : ?>
-            <div class="ad-alert ad-alert--<?= e($type) ?>" role="<?= $type === 'error' ? 'alert' : 'status' ?>"><?= e($msg) ?></div>
+            <div class="pa-alert pa-alert--<?= e($type) ?>" role="<?= $type === 'error' ? 'alert' : 'status' ?>"><?= e($msg) ?></div>
         <?php endforeach; ?>
         <?= $content ?>
     </main>

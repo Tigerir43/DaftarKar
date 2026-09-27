@@ -33,6 +33,32 @@ function minify_js(string $js): string
     return implode("\n", $out) . "\n";
 }
 
+// Guard: content blockers (EasyList: ##.ad-btn, ##.ad-card, ##.ad-main, …) hide
+// elements whose class looks like an advert. Never ship such class names.
+$bait = '/(?<![\w-])\.?(ad|ads|advert|advertisement|adsbox|sponsor|sponsored|banner-ad|ad-[\w-]+|ads-[\w-]+)(?![\w-])/';
+$offenders = [];
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+foreach ($it as $f) {
+    if (!preg_match('/\.(php|css|js)$/', $f->getFilename())) {
+        continue;
+    }
+    $src = (string) file_get_contents($f->getPathname());
+    // class="…" attributes and CSS/JS class selectors.
+    preg_match_all('/class="([^"<]*)"|classList\.\w+\(\s*\'([^\']+)\'|(?:^|[\s,>+~}])\.([a-z][\w-]*)/m', $src, $m, PREG_SET_ORDER);
+    foreach ($m as $hit) {
+        foreach (preg_split('/\s+/', trim(($hit[1] ?? '') . ' ' . ($hit[2] ?? '') . ' ' . ($hit[3] ?? ''))) as $cls) {
+            if ($cls !== '' && preg_match($bait, $cls)) {
+                $offenders[substr($f->getPathname(), strlen($root) + 1) . ': ' . $cls] = true;
+            }
+        }
+    }
+}
+if ($offenders) {
+    fwrite(STDERR, "Ad-blocker bait class names found:\n  " . implode("\n  ", array_keys($offenders)) . "\n");
+    exit(1);
+}
+echo "ad-blocker class guard: ok\n";
+
 $css = file_get_contents("$root/assets/css/main.css");
 file_put_contents("$root/assets/css/main.min.css", minify_css($css));
 file_put_contents("$root/assets/js/main.min.js", minify_js(file_get_contents("$root/assets/js/main.js")));
