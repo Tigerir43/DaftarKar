@@ -22,6 +22,7 @@ if (!pt_installed()) {
 }
 
 Response::securityHeaders(true);
+\App\Core\Cache::ensureVersion();
 Response::csp(true);
 Session::start('PT_ADMIN');
 

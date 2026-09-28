@@ -14,7 +14,7 @@ final class Seo
     public static function title(string $title = ''): string
     {
         if ($title === '') {
-            return (string) Settings::get('site_title', site_name());
+            return home_title();
         }
         $sep = trim((string) Settings::get('title_separator', '|')) ?: '|';
         return $title . ' ' . $sep . ' ' . site_name();
@@ -156,7 +156,7 @@ final class Seo
             array_filter([
                 '@type'  => 'Organization',
                 '@id'    => $home . '#organization',
-                'name'   => (string) Settings::get('org_name', site_name()),
+                'name'   => trim((string) Settings::get('org_name', '')) ?: site_name(),
                 'url'    => $home,
                 'logo'   => self::logoUrl(),
                 'sameAs' => $sameAs,

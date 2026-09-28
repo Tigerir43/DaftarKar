@@ -19,7 +19,7 @@ define('PT_CONFIG', PT_ROOT . '/config/config.php');
 define('PT_STORAGE', PT_ROOT . '/storage');
 define('PT_UPLOADS', PT_ROOT . '/public/uploads');
 define('PT_LOCK', PT_STORAGE . '/install.lock');
-define('PT_VERSION', '2.0.0');
+define('PT_VERSION', '2.1.0');
 
 spl_autoload_register(static function (string $class): void {
     if (!str_starts_with($class, 'App\\')) {

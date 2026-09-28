@@ -72,12 +72,13 @@ final class Schema
             'site' => [
                 'general' => ['title' => 'عمومی و برند', 'fields' => [
                     '_h1'             => ['type' => 'heading', 'label' => 'اطلاعات سایت'],
-                    'site_name'       => ['type' => 'text', 'label' => 'نام سایت', 'default' => 'پینگتو'],
-                    'site_title'      => ['type' => 'text', 'label' => 'عنوان صفحه اصلی (تگ title)', 'default' => 'پینگتو | اتصال پایدارتر، تجربه بهتر در بازی'],
+                    'site_name'       => ['type' => 'text', 'label' => 'نام سایت', 'required' => true, 'max' => 60, 'desc' => 'در هدر، فوتر، عنوان صفحات، Open Graph و اسکیما استفاده می‌شود.', 'default' => 'پینگتو'],
+                    'site_tagline'    => ['type' => 'text', 'label' => 'شعار سایت', 'max' => 120, 'desc' => 'عنوان صفحه اصلی: «نام سایت | شعار».', 'default' => 'اتصال پایدارتر، تجربه بهتر در بازی'],
+                    'site_title'      => ['type' => 'text', 'label' => 'عنوان سفارشی صفحه اصلی (اختیاری)', 'desc' => 'خالی = «نام سایت | شعار». می‌توانید از {site_name} استفاده کنید.', 'default' => ''],
                     'title_separator' => ['type' => 'text', 'label' => 'جداکننده عنوان صفحات', 'default' => '|'],
                     '_h2'             => ['type' => 'heading', 'label' => 'برند و لوگو'],
                     'logo'            => ['type' => 'image', 'label' => 'لوگو', 'desc' => 'اگر خالی باشد، لوگوی پیش‌فرض پینگتو (نماد + متن) نمایش داده می‌شود. PNG یا WebP شفاف.', 'default' => ''],
-                    'logo_text'       => ['type' => 'text', 'label' => 'متن کنار نماد لوگو', 'desc' => 'فقط زمانی نمایش داده می‌شود که تصویر لوگو بارگذاری نشده باشد.', 'default' => 'پینگتو'],
+                    'logo_text'       => ['type' => 'text', 'label' => 'متن کنار نماد لوگو (اختیاری)', 'desc' => 'خالی = نام سایت. فقط وقتی تصویر لوگو بارگذاری نشده نمایش داده می‌شود.', 'default' => ''],
                     'logo_height'     => ['type' => 'number', 'label' => 'ارتفاع لوگو (پیکسل)', 'default' => 40, 'min' => 20, 'max' => 120],
                     'favicon'         => ['type' => 'image', 'label' => 'فاوآیکون', 'desc' => 'تصویر مربع PNG (حداقل ۱۸۰×۱۸۰) یا ICO. خالی = نماد پیش‌فرض پینگتو.', 'default' => '', 'ico' => true],
                     '_h3'             => ['type' => 'heading', 'label' => 'رنگ‌های برند'],
@@ -342,7 +343,7 @@ final class Schema
                     'schema_price'      => ['type' => 'text', 'label' => 'قیمت پیشنهاد (Offer)', 'desc' => 'برای اشتراک رایگان آزمایشی ۰. خالی = بدون Offer.', 'default' => '0'],
                     'schema_currency'   => ['type' => 'text', 'label' => 'واحد پول (ISO 4217)', 'default' => 'IRR'],
                     'schema_offer_desc' => ['type' => 'text', 'label' => 'توضیح پیشنهاد', 'default' => 'اشتراک رایگان ۲ روزه برای کاربران جدید'],
-                    'org_name'          => ['type' => 'text', 'label' => 'نام سازمان', 'default' => 'پینگتو'],
+                    'org_name'          => ['type' => 'text', 'label' => 'نام سازمان (اختیاری)', 'desc' => 'خالی = نام سایت.', 'default' => ''],
                 ]],
             ],
 

@@ -60,6 +60,11 @@ function pt_site_url(): string
 {
     $url = rtrim((string) pt_config('app.url', ''), '/');
     if ($url !== '') {
+        // Installed over http, SSL enabled later: follow the secure scheme
+        // (the host always comes from config, never from request headers).
+        if (str_starts_with($url, 'http://') && pt_is_https()) {
+            $url = 'https://' . substr($url, 7);
+        }
         return $url;
     }
     $host = (string) preg_replace('/[^a-z0-9.\-:\[\]]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
@@ -369,9 +374,30 @@ function pt_img(?string $rel, string $alt = '', array $attr = []): string
     return $html . '>';
 }
 
+/** The site name — single source of truth (Settings › site_name). */
 function site_name(): string
 {
-    return (string) opt('site_name', 'پینگتو');
+    $name = trim((string) opt('site_name', ''));
+    return $name !== '' ? $name : 'پینگتو';
+}
+
+/** Text next to the logo mark: optional override, otherwise the site name. */
+function logo_text(): string
+{
+    $text = trim((string) opt('logo_text', ''));
+    return $text !== '' ? $text : site_name();
+}
+
+/** Homepage <title>: optional custom title ({site_name} allowed), else "name | tagline". */
+function home_title(): string
+{
+    $custom = trim((string) opt('site_title', ''));
+    if ($custom !== '') {
+        return str_replace('{site_name}', site_name(), $custom);
+    }
+    $tagline = trim((string) opt('site_tagline', ''));
+    $sep = trim((string) opt('title_separator', '|')) ?: '|';
+    return $tagline !== '' ? site_name() . ' ' . $sep . ' ' . $tagline : site_name();
 }
 
 function pt_logo(string $context = 'header'): void
@@ -383,10 +409,7 @@ function pt_logo(string $context = 'header'): void
         echo pt_img($logo, $name, ['class' => 'pt-logo__img', 'loading' => $context === 'header' ? 'eager' : 'lazy']);
     } else {
         echo logo_mark($context === 'header' ? 40 : 44);
-        $text = (string) opt('logo_text', '');
-        if ($text !== '') {
-            echo '<span class="pt-logo__text">' . e($text) . '</span>';
-        }
+        echo '<span class="pt-logo__text">' . e(logo_text()) . '</span>';
     }
     echo '</a>';
 }

@@ -231,34 +231,76 @@ final class Site
         ], 404);
     }
 
+    /**
+     * XML sitemap (sitemaps.org 0.9). Only public, published content:
+     * drafts, scheduled (future) tutorials, inactive games, admin and
+     * installer routes are never listed. Cached until the next admin save.
+     */
     public static function sitemap(): void
     {
-        $urls = [[abs_url('/'), date('Y-m-d'), '1.0'], [abs_url('download'), null, '0.9'], [abs_url('tutorials'), null, '0.8'], [abs_url('games'), null, '0.7']];
-
-        foreach (DB::all('SELECT `slug`,`updated_at` FROM ' . DB::t('tutorials') . " WHERE `status`='published' ORDER BY `published_at` DESC LIMIT 5000") as $r) {
-            $urls[] = [abs_url('tutorials/' . rawurlencode((string) $r['slug'])), substr((string) $r['updated_at'], 0, 10), '0.7'];
-        }
-        foreach (Content::categories() as $c) {
-            if ((int) $c['total'] > 0) {
-                $urls[] = [abs_url('tutorials/category/' . rawurlencode((string) $c['slug'])), null, '0.5'];
-            }
-        }
-        foreach (DB::all('SELECT `slug`,`updated_at` FROM ' . DB::t('games') . ' WHERE `is_active`=1') as $r) {
-            $urls[] = [abs_url('games/' . rawurlencode((string) $r['slug'])), substr((string) $r['updated_at'], 0, 10), '0.6'];
-        }
-        foreach (DB::all('SELECT `slug`,`updated_at` FROM ' . DB::t('pages') . " WHERE `status`='published'") as $r) {
-            $urls[] = [abs_url(rawurlencode((string) $r['slug'])), substr((string) $r['updated_at'], 0, 10), '0.4'];
-        }
-
         header('Content-Type: application/xml; charset=utf-8');
         header('X-Robots-Tag: noindex');
+        header('Cache-Control: public, max-age=3600');
+
+        $cache = PT_STORAGE . '/cache/pages/sitemap.xml';
+        if (is_file($cache) && filemtime($cache) > time() - 86400 && ($xml = @file_get_contents($cache)) !== false) {
+            echo $xml;
+            return;
+        }
+        $xml = self::buildSitemap();
+        if (is_writable(dirname($cache))) {
+            @file_put_contents($cache, $xml, LOCK_EX);
+        }
+        echo $xml;
+    }
+
+    private static function buildSitemap(): string
+    {
+        $now = date('Y-m-d H:i:s');
+        $max = static function (string $table, string $where = '1=1', array $params = []): ?string {
+            $v = DB::value('SELECT MAX(`updated_at`) FROM ' . DB::t($table) . ' WHERE ' . $where, $params);
+            return $v ? (string) $v : null;
+        };
+        $latest = static fn (?string ...$dates): ?string => ($d = array_filter($dates)) ? max($d) : null;
+        $published = "`status`='published' AND `published_at`<=?";
+
+        $settingsAt = (string) Settings::get('settings_updated_at', '');
+        $tutorialsAt = $max('tutorials', $published, [$now]);
+        $releaseAt = $max('downloads');
+        $gamesAt = $max('games', '`is_active`=1');
+        $faqAt = $max('faq', '`is_active`=1');
+
+        // [loc, lastmod, priority]
+        $urls = [
+            [abs_url('/'), $latest($settingsAt ?: null, $releaseAt, $gamesAt, $faqAt), '1.0'],
+            [abs_url('download'), $latest($settingsAt ?: null, $releaseAt, $faqAt), '0.9'],
+            [abs_url('tutorials'), $tutorialsAt, '0.8'],
+            [abs_url('games'), $gamesAt, '0.7'],
+        ];
+
+        foreach (DB::all('SELECT c.`slug`, MAX(t.`updated_at`) AS `updated_at` FROM ' . DB::t('tutorial_categories') . ' c JOIN ' . DB::t('tutorials')
+            . " t ON t.`category_id`=c.`id` AND t.`status`='published' AND t.`published_at`<=? GROUP BY c.`id`, c.`slug` ORDER BY c.`sort_order`", [$now]) as $r) {
+            $urls[] = [abs_url('tutorials/category/' . rawurlencode((string) $r['slug'])), (string) $r['updated_at'], '0.5'];
+        }
+        foreach (DB::all('SELECT `slug`,`updated_at` FROM ' . DB::t('tutorials') . ' WHERE ' . $published . ' ORDER BY `published_at` DESC LIMIT 20000', [$now]) as $r) {
+            $urls[] = [abs_url('tutorials/' . rawurlencode((string) $r['slug'])), (string) $r['updated_at'], '0.7'];
+        }
+        foreach (DB::all('SELECT `slug`,`updated_at` FROM ' . DB::t('games') . ' WHERE `is_active`=1 ORDER BY `sort_order`, `id`') as $r) {
+            $urls[] = [abs_url('games/' . rawurlencode((string) $r['slug'])), (string) $r['updated_at'], '0.6'];
+        }
+        foreach (DB::all('SELECT `slug`,`updated_at` FROM ' . DB::t('pages') . " WHERE `status`='published' ORDER BY `sort_order`, `id`") as $r) {
+            $urls[] = [abs_url(rawurlencode((string) $r['slug'])), (string) $r['updated_at'], '0.4'];
+        }
+
+        $noindex = (string) Settings::get('noindex_site', '0') === '1';
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
-        foreach ($urls as [$loc, $mod, $prio]) {
+        foreach ($noindex ? [] : array_slice($urls, 0, 50000) as [$loc, $mod, $prio]) {
+            $ts = $mod ? strtotime($mod) : false;
             $xml .= '  <url><loc>' . htmlspecialchars($loc, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</loc>'
-                . ($mod ? '<lastmod>' . htmlspecialchars($mod, ENT_XML1) . '</lastmod>' : '')
+                . ($ts ? '<lastmod>' . date('c', $ts) . '</lastmod>' : '')
                 . '<priority>' . $prio . '</priority></url>' . "\n";
         }
-        echo $xml . '</urlset>' . "\n";
+        return $xml . '</urlset>' . "\n";
     }
 
     public static function robots(): void
@@ -272,7 +314,9 @@ final class Site
         $out = "User-agent: *\n"
             . "Disallow: {$base}/admin/\n"
             . "Disallow: {$base}/install/\n"
+            . "Disallow: {$base}/public/\n"
             . "Disallow: {$base}/tutorials?q=\n"
+            . "Allow: {$base}/public/uploads/\n"
             . "Allow: {$base}/\n";
         $extra = trim((string) Settings::get('robots_extra', ''));
         if ($extra !== '') {

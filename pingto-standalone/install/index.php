@@ -170,10 +170,11 @@ if ($step === 'setup' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 (require PT_ROOT . '/database/seed.php')();
             }
             Settings::save([
-                'site_name'  => $old['site_name'],
-                'logo_text'  => $old['site_name'],
-                'org_name'   => $old['site_name'],
-                'hsts'       => '0',
+                // Only the initial value: everything else derives from site_name,
+                // and the admin panel can always change it later.
+                'site_name'    => $old['site_name'],
+                'data_version' => Settings::DATA_VERSION,
+                'hsts'         => '0',
             ]);
 
             // 4) Write config + lock.

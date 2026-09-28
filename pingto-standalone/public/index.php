@@ -19,6 +19,7 @@ if (!pt_installed()) {
 }
 
 Response::securityHeaders();
+Cache::ensureVersion();
 
 $path = Router::path();
 

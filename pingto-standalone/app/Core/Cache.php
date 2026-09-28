@@ -50,10 +50,27 @@ final class Cache
         }
     }
 
+    /**
+     * After an upgrade (new PT_VERSION) every cache is dropped once, so no
+     * page rendered by the previous version is served and pending settings
+     * migrations run on the next request.
+     */
+    public static function ensureVersion(): void
+    {
+        $marker = PT_STORAGE . '/cache/version';
+        if (@file_get_contents($marker) === PT_VERSION) {
+            return;
+        }
+        Settings::flush();
+        if (is_writable(dirname($marker))) {
+            @file_put_contents($marker, PT_VERSION, LOCK_EX);
+        }
+    }
+
     public static function flushPages(): int
     {
         $n = 0;
-        foreach (array_merge(glob(self::dir() . '/*.html') ?: [], glob(self::dir() . '/*.tmp') ?: []) as $file) {
+        foreach (array_merge(glob(self::dir() . '/*.html') ?: [], glob(self::dir() . '/*.tmp') ?: [], glob(self::dir() . '/*.xml') ?: []) as $file) {
             if (@unlink($file)) {
                 ++$n;
             }

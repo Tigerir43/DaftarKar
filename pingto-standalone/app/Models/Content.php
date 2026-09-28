@@ -56,8 +56,9 @@ final class Content
     public static function categories(): array
     {
         return self::memo('cats', static fn () => DB::all(
-            'SELECT c.*, (SELECT COUNT(*) FROM ' . DB::t('tutorials') . " t WHERE t.`category_id`=c.`id` AND t.`status`='published') AS `total` FROM "
-            . DB::t('tutorial_categories') . ' c ORDER BY c.`sort_order` ASC, c.`id` ASC'
+            'SELECT c.*, (SELECT COUNT(*) FROM ' . DB::t('tutorials') . " t WHERE t.`category_id`=c.`id` AND t.`status`='published' AND t.`published_at`<=?) AS `total` FROM "
+            . DB::t('tutorial_categories') . ' c ORDER BY c.`sort_order` ASC, c.`id` ASC',
+            [date('Y-m-d H:i:s')]
         ));
     }
 
@@ -71,8 +72,8 @@ final class Content
      */
     public static function tutorials(int $page = 1, int $per = 9, int $categoryId = 0, string $search = ''): array
     {
-        $where = "t.`status`='published'";
-        $params = [];
+        $where = "t.`status`='published' AND t.`published_at`<=?";
+        $params = [date('Y-m-d H:i:s')];
         if ($categoryId > 0) {
             $where .= ' AND t.`category_id`=?';
             $params[] = $categoryId;
@@ -98,18 +99,19 @@ final class Content
     {
         return DB::one(
             'SELECT t.*, c.`name` AS `category_name`, c.`slug` AS `category_slug` FROM ' . DB::t('tutorials') . ' t LEFT JOIN '
-            . DB::t('tutorial_categories') . " c ON c.`id`=t.`category_id` WHERE t.`slug`=? AND t.`status`='published' LIMIT 1",
-            [$slug]
+            . DB::t('tutorial_categories') . " c ON c.`id`=t.`category_id` WHERE t.`slug`=? AND t.`status`='published' AND t.`published_at`<=? LIMIT 1",
+            [$slug, date('Y-m-d H:i:s')]
         );
     }
 
     /** @return array{prev:?array,next:?array} */
     public static function adjacentTutorials(array $t): array
     {
-        $base = 'SELECT `title`,`slug` FROM ' . DB::t('tutorials') . " WHERE `status`='published' AND ";
+        $base = 'SELECT `title`,`slug` FROM ' . DB::t('tutorials') . " WHERE `status`='published' AND `published_at`<=? AND ";
+        $now = date('Y-m-d H:i:s');
         return [
-            'prev' => DB::one($base . '(`published_at`<? OR (`published_at`=? AND `id`<?)) ORDER BY `published_at` DESC, `id` DESC LIMIT 1', [$t['published_at'], $t['published_at'], (int) $t['id']]),
-            'next' => DB::one($base . '(`published_at`>? OR (`published_at`=? AND `id`>?)) ORDER BY `published_at` ASC, `id` ASC LIMIT 1', [$t['published_at'], $t['published_at'], (int) $t['id']]),
+            'prev' => DB::one($base . '(`published_at`<? OR (`published_at`=? AND `id`<?)) ORDER BY `published_at` DESC, `id` DESC LIMIT 1', [$now, $t['published_at'], $t['published_at'], (int) $t['id']]),
+            'next' => DB::one($base . '(`published_at`>? OR (`published_at`=? AND `id`>?)) ORDER BY `published_at` ASC, `id` ASC LIMIT 1', [$now, $t['published_at'], $t['published_at'], (int) $t['id']]),
         ];
     }
 

@@ -7,7 +7,7 @@
 PHP 8.2 application with a lightweight custom admin panel.
 
 - Developer: **Sora Digital** — https://soradigital.ir
-- Version: 2.0.0
+- Version: 2.1.0
 - Requirements: PHP 8.2+, MySQL 5.7+ / MariaDB 10.3+, Apache with `mod_rewrite`
 - Package size: < 1 MB (fits easily in a 200 MB hosting plan)
 - No Composer, no Node.js, no framework, no WordPress
@@ -146,6 +146,26 @@ free-trial `Offer`), `FAQPage`, `Article` and `BreadcrumbList`.
 
 ---
 
+### Site name — single source of truth
+
+«تنظیمات وب‌سایت › نام سایت» (`site_name`) is the only place the name lives.
+The installer writes just its initial value; the header/footer logo text,
+homepage `<title>` (`نام سایت | شعار`), Open Graph / Twitter titles,
+`og:site_name`, inner-page title suffixes, the web manifest and the
+Organization / WebSite schema all read it. «متن کنار نماد لوگو»,
+«عنوان سفارشی صفحه اصلی» (supports `{site_name}`) and «نام سازمان» are
+optional overrides — leave them empty to follow the site name.
+
+### Sitemap & robots.txt
+
+`/sitemap.xml` (sitemaps.org 0.9, `application/xml; charset=utf-8`) lists the
+homepage, download page, tutorials index, tutorial categories that have
+published tutorials, published tutorials, active games and published pages,
+each with a W3C `lastmod`. Drafts, scheduled (future-dated) tutorials,
+inactive games, `/admin` and `/install` are never listed. Persian slugs are
+percent-encoded. The file is cached and regenerated after any admin save.
+`/robots.txt` ends with `Sitemap: https://your-domain/sitemap.xml`.
+
 ## Backup & restore
 
 - **Backup:** Admin › پشتیبان‌گیری → «ساخت پشتیبان پایگاه داده» (and optional ZIP of images).
@@ -155,6 +175,24 @@ free-trial `Offer`), `FAQPage`, `Article` and `BreadcrumbList`.
 
 Upload the new files over the old ones **except** `config/config.php`,
 `storage/` and `public/uploads/`, then clear the cache from the dashboard.
+
+## Changelog
+
+**2.1.0**
+- Fix: changing «نام سایت» in the admin panel now updates the header, homepage
+  title, OG/Twitter titles and schema immediately. The name had copies in
+  `logo_text` / `org_name` / `site_title`; they are now optional overrides and
+  existing installs are migrated automatically (data version 2).
+- Settings cache is JSON (no stale OPcache copies); all caches are dropped
+  automatically when the application version changes.
+- Sitemap: `lastmod` on every URL, categories only when they have published
+  tutorials, scheduled tutorials excluded (and not public until their date),
+  cached; robots.txt also disallows `/public/` except uploads.
+- Canonical / sitemap URLs switch to `https://` automatically when the site
+  was installed over http and SSL is enabled later.
+
+**2.0.x** — initial standalone release; installer Continue button fixes
+(above the fold, ad-blocker-safe `pa-` class prefix).
 
 ## Troubleshooting
 

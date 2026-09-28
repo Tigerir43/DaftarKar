@@ -32,7 +32,7 @@ $servers = [
                 <div class="pt-app" data-app>
                     <div class="pt-app__bar">
                         <span class="pt-app__win" aria-hidden="true"><i></i><i></i><i></i></span>
-                        <span class="pt-app__brand"><?= logo_mark(22) ?><?= e((string) opt('logo_text', 'پینگتو')) ?></span>
+                        <span class="pt-app__brand"><?= logo_mark(22) ?><?= e(logo_text()) ?></span>
                     </div>
 
                     <div class="pt-app__body">
