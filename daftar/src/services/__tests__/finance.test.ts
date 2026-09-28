@@ -219,3 +219,15 @@ describe('installments', () => {
     await expect(payInstallment(insts[0].id, { amount: 100, date: today, accountId: a })).rejects.toThrow('لغو');
   });
 });
+
+describe('installment reminders', () => {
+  it('the plan reminder rolls forward to the next unpaid installment after a payment', async () => {
+    const { setEntityReminder } = await import('../reminders');
+    const plan = await createInstallmentPlan({ direction: 'payable', title: 'وام', counterpartyName: 'بانک', totalAmount: 300, count: 3, firstDueDate: '2026-10-01', recurrence: 'custom', intervalDays: 10 });
+    await setEntityReminder('installment_plan', plan.id, 'قسط', '2026-10-01', 2);
+    const insts = await db.installments.where('planId').equals(plan.id).sortBy('seq');
+    await payInstallment(insts[0].id, { amount: 100, date: today, accountId: a });
+    const r = (await db.reminders.toArray())[0];
+    expect(r.date).toBe('2026-10-09'); // 2 days before the 2nd installment (2026-10-11)
+  });
+});

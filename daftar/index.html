@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5f6fa" />
+    <meta name="description" content="دفتر کار — حسابداری، مشتریان، پروژه‌ها، تسک‌ها و رشد کسب‌وکار شخصی، به‌صورت محلی و آفلاین" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>دفتر کار</title>
+    <script>
+      // apply the last theme before first paint to avoid a flash
+      try {
+        var t = localStorage.getItem('daftar.theme');
+        if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>برای استفاده از «دفتر کار» جاوااسکریپت مرورگر را فعال کنید.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -2,21 +2,8 @@ import { newId } from '@/lib/id';
 import type { Account, AdChannel, AppSettings, Category, CategoryKind } from './types';
 import type { DaftarDB } from './db';
 
-export const PALETTE = [
-  '#6366f1',
-  '#0ea5e9',
-  '#10b981',
-  '#f59e0b',
-  '#ef4444',
-  '#8b5cf6',
-  '#ec4899',
-  '#14b8a6',
-  '#f97316',
-  '#84cc16',
-  '#64748b',
-  '#06b6d4',
-  '#a855f7',
-];
+/** Validated categorical order (colour-blind safe on adjacent pairs); used for categories & channels. */
+export const PALETTE = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948'];
 
 export const DEFAULT_CATEGORIES: Record<CategoryKind, string[]> = {
   income: ['پروژه و خدمات', 'فروش محصول', 'مشاوره', 'پشتیبانی و نگهداری', 'سایر درآمدها'],

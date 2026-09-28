@@ -111,6 +111,17 @@ export function formatJalaliShort(iso: ISODate | null | undefined): string {
   return faDigits(`${j.jy}/${pad(j.jm)}/${pad(j.jd)}`);
 }
 
+let shortStyle = false;
+/** User preference: show dates as ۱۴۰۵/۰۷/۰۶ instead of ۶ مهر ۱۴۰۵ in lists. */
+export function setDateStyle(style: 'long' | 'short') {
+  shortStyle = style === 'short';
+}
+
+/** Date in the user's preferred style (used by list/table cells). */
+export function formatDatePref(iso: ISODate | null | undefined): string {
+  return shortStyle ? formatJalaliShort(iso) : formatJalali(iso);
+}
+
 /** "۶ مهر ۱۴۰۵" */
 export function formatJalali(iso: ISODate | null | undefined, opts: { weekday?: boolean; year?: boolean } = {}): string {
   if (!iso || !isISODate(iso)) return '—';

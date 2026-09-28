@@ -201,7 +201,20 @@ export async function updateInstallmentPlan(id: ID, input: InstallmentPlanInput)
 
 export async function updateInstallmentDueDate(installmentId: ID, dueDate: string) {
   const date = requireDate(dueDate, 'تاریخ سررسید');
-  await db().installments.update(installmentId, { dueDate: date, updatedAt: now() });
+  const d = db();
+  const inst = await d.installments.get(installmentId);
+  assert(inst, 'قسط پیدا نشد.');
+  await d.installments.update(installmentId, { dueDate: date, updatedAt: now() });
+  await syncPlanReminder(inst.planId);
+}
+
+/** Moves the plan's relative reminder to the next unpaid installment (e.g. after a payment). */
+export async function syncPlanReminder(planId: ID) {
+  const d = db();
+  const insts = (await d.installments.where('planId').equals(planId).toArray()).sort((a, b) => a.seq - b.seq);
+  const paid = paidByInstallment(await d.transactions.where('installmentId').anyOf(insts.map((i) => i.id)).toArray());
+  const next = insts.find((i) => (paid.get(i.id) ?? 0) < i.amount);
+  if (next) await syncRelativeReminders('installment_plan', planId, next.dueDate);
 }
 
 export async function setPlanCancelled(id: ID, cancelled: boolean) {
@@ -217,7 +230,7 @@ export async function payInstallment(
   if (!inst) throw new UserError('قسط پیدا نشد.');
   const plan = await d.installment_plans.get(inst.planId);
   if (!plan || plan.deletedAt) throw new UserError('طرح اقساط پیدا نشد.');
-  return createTransaction({
+  const tx = await createTransaction({
     type: plan.direction === 'receivable' ? 'income' : 'expense',
     amount: p.amount,
     date: p.date,
@@ -230,4 +243,6 @@ export async function payInstallment(
     installmentId: inst.id,
     referenceNumber: p.referenceNumber,
   });
+  await syncPlanReminder(plan.id);
+  return tx;
 }

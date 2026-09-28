@@ -11,6 +11,8 @@ import type { CampaignInput } from '@/services/marketing';
 interface Common {
   /** called with the id of the saved record (used for nested "create & select" flows) */
   onSaved?: (id: string) => void;
+  /** assigned by the UI store */
+  _uid?: string;
 }
 
 export type FormRequest = Common &

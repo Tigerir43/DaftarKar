@@ -6,7 +6,7 @@ interface ConfirmRequest {
   message: string;
   confirmLabel?: string;
   tone?: 'danger' | 'primary';
-  onConfirm: () => void | Promise<void>;
+  onConfirm: () => unknown;
 }
 
 interface UIState {
@@ -17,7 +17,7 @@ interface UIState {
   notificationsOpen: boolean;
   confirm: ConfirmRequest | null;
   openForm: (req: FormRequest) => void;
-  closeForm: () => void;
+  closeForm: (uid?: string) => void;
   setSearchOpen: (open: boolean) => void;
   setQuickAddOpen: (open: boolean) => void;
   setMobileNavOpen: (open: boolean) => void;
@@ -34,8 +34,8 @@ export const useUI = create<UIState>((set) => ({
   notificationsOpen: false,
   confirm: null,
   // forms stack so a form can open a nested form (e.g. "new customer" from inside the project form)
-  openForm: (req) => set((s) => ({ forms: [...s.forms, req], quickAddOpen: false })),
-  closeForm: () => set((s) => ({ forms: s.forms.slice(0, -1) })),
+  openForm: (req) => set((s) => ({ forms: [...s.forms, { ...req, _uid: Math.random().toString(36).slice(2) }], quickAddOpen: false, searchOpen: false, notificationsOpen: false })),
+  closeForm: (uid) => set((s) => ({ forms: uid == null ? s.forms.slice(0, -1) : s.forms.filter((f) => f._uid !== uid) })),
   setSearchOpen: (searchOpen) => set({ searchOpen }),
   setQuickAddOpen: (quickAddOpen) => set({ quickAddOpen }),
   setMobileNavOpen: (mobileNavOpen) => set({ mobileNavOpen }),
