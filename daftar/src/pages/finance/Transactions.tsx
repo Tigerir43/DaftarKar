@@ -138,7 +138,7 @@ export default function Transactions({ fixedType }: { fixedType?: TransactionTyp
       <Toolbar>
         <SearchInput value={q} onChange={setQ} placeholder={`جستجو در ${label}‌ها…`} className="w-full sm:w-64" />
         {!fixedType && (
-          <div className="w-32">
+          <div className="w-36">
             <Select aria-label="نوع" value={type} options={options(TX_TYPE)} placeholder="همه انواع" onValueChange={setType} />
           </div>
         )}

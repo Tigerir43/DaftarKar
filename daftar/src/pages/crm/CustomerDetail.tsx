@@ -280,7 +280,7 @@ export default function CustomerDetail() {
                                 {p.deadline && <span className="text-xs text-fg-subtle">موعد: {formatJalali(p.deadline)}</span>}
                               </div>
                             </div>
-                            <div className="w-32">
+                            <div className="w-36">
                               <Progress value={projectProgress(p, d.tasks)} />
                             </div>
                             <div className="text-end text-xs text-fg-subtle">

@@ -79,7 +79,7 @@ export default function Ideas() {
         <div className="w-36">
           <Select aria-label="دسته" value={cat} placeholder="همه دسته‌ها" options={d.categories.filter((c) => c.kind === 'idea').map((c) => ({ value: c.id, label: c.name }))} onValueChange={setCat} />
         </div>
-        <div className="w-32">
+        <div className="w-36">
           <Select aria-label="اولویت" value={priority} placeholder="همه اولویت‌ها" options={options(PRIORITY)} onValueChange={setPriority} />
         </div>
         <div className="w-40">

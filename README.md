@@ -1,3 +1,6 @@
+> **New:** [`daftar/`](daftar/README.md) — «دفتر کار», a local-first Persian RTL personal business management app
+> (finance, CRM, projects, tasks, growth, reports). See its README for setup and tests.
+
 # Pingto — standalone PHP edition
 
 Conversion of the **Pingto** WordPress theme into a standalone, dependency-free

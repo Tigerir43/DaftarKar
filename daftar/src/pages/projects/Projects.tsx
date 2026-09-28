@@ -158,7 +158,7 @@ export default function Projects({ activeOnly = false }: { activeOnly?: boolean 
         <div className="w-40">
           <Select aria-label="وضعیت" value={status} placeholder="همه وضعیت‌ها" options={options(PROJECT_STATUS).filter((o) => !activeOnly || IN_PROGRESS_PROJECT_STATUSES.includes(o.value))} onValueChange={setStatus} />
         </div>
-        <div className="w-32">
+        <div className="w-36">
           <Select aria-label="اولویت" value={priority} placeholder="همه اولویت‌ها" options={options(PRIORITY)} onValueChange={setPriority} />
         </div>
         <div className="w-40">

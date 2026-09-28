@@ -98,7 +98,7 @@ export default function Tasks() {
         <div className="w-44">
           <Select aria-label="پروژه" value={project} placeholder="همه پروژه‌ها" options={d.projects.filter((p) => !p.deletedAt).map((p) => ({ value: p.id, label: p.name }))} onValueChange={setProject} />
         </div>
-        <div className="w-32">
+        <div className="w-36">
           <Select aria-label="اولویت" value={priority} placeholder="همه اولویت‌ها" options={options(PRIORITY)} onValueChange={setPriority} />
         </div>
         {view === 'list' && (
