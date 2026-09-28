@@ -10,7 +10,8 @@ import { addDays, formatJalaliShort } from '@/lib/dates';
 import { matchesQuery } from '@/lib/text';
 import { toCsv, downloadFile } from '@/lib/csv';
 import { IN_PROGRESS_PROJECT_STATUSES, PRIORITY, PROJECT_STATUS, options } from '@/domain/labels';
-import { isProjectOverdue, openTaskCount, projectDaysRemaining, projectFinance, projectProgress, sortProjectsByUrgency } from '@/domain/projects';
+import { isProjectOverdue, projectDaysRemaining, projectFinanceIndex, projectProgressIndex, sortProjectsByUrgency } from '@/domain/projects';
+import { isTaskOpen } from '@/domain/tasks';
 import type { Project } from '@/db/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -35,6 +36,16 @@ export default function Projects({ activeOnly = false }: { activeOnly?: boolean 
   const [archived, setArchived] = useState(false);
   const [view, setView] = useState<'cards' | 'table'>(activeOnly ? 'cards' : 'table');
   const cust = useMemo(() => new Map(d.customers.map((c) => [c.id, c.fullName])), [d.customers]);
+  // one pass over transactions / tasks instead of one scan per row (and per sort comparison)
+  const finIdx = useMemo(() => projectFinanceIndex(d.projects, d.transactions), [d.projects, d.transactions]);
+  const progIdx = useMemo(() => projectProgressIndex(d.projects, d.tasks), [d.projects, d.tasks]);
+  const openIdx = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of d.tasks) if (t.projectId && isTaskOpen(t)) m.set(t.projectId, (m.get(t.projectId) ?? 0) + 1);
+    return m;
+  }, [d.tasks]);
+  const fin = (p: Project) => finIdx.get(p.id)!;
+  const prog = (p: Project) => progIdx.get(p.id) ?? 0;
 
   const filtered = useMemo(() => {
     const base = d.projects.filter((p) => !p.deletedAt && (archived ? !!p.archivedAt : !p.archivedAt));
@@ -90,7 +101,7 @@ export default function Projects({ activeOnly = false }: { activeOnly?: boolean 
       key: 'progress',
       header: 'پیشرفت',
       cell: (p) => {
-        const v = projectProgress(p, d.tasks);
+        const v = prog(p);
         return (
           <div className="w-28">
             <div className="num mb-1 text-xs">{faDigits(v)}٪</div>
@@ -98,11 +109,11 @@ export default function Projects({ activeOnly = false }: { activeOnly?: boolean 
           </div>
         );
       },
-      sortValue: (p) => projectProgress(p, d.tasks),
+      sortValue: (p) => prog(p),
     },
     { key: 'contract', header: 'قرارداد', cell: (p) => <Money amount={p.contractValue} />, sortValue: (p) => p.contractValue ?? 0 },
-    { key: 'remaining', header: 'مانده دریافت', cell: (p) => <Money amount={projectFinance(p, d.transactions).remaining} />, sortValue: (p) => projectFinance(p, d.transactions).remaining ?? 0 },
-    { key: 'tasks', header: 'تسک باز', cell: (p) => faDigits(openTaskCount(p, d.tasks)) },
+    { key: 'remaining', header: 'مانده دریافت', cell: (p) => <Money amount={fin(p).remaining} />, sortValue: (p) => fin(p).remaining ?? 0 },
+    { key: 'tasks', header: 'تسک باز', cell: (p) => faDigits(openIdx.get(p.id) ?? 0), sortValue: (p) => openIdx.get(p.id) ?? 0 },
   ];
 
   function exportCsv() {
@@ -115,10 +126,10 @@ export default function Projects({ activeOnly = false }: { activeOnly?: boolean 
         { header: 'شروع', value: (p) => (p.startDate ? formatJalaliShort(p.startDate) : '') },
         { header: 'موعد تحویل', value: (p) => (p.deadline ? formatJalaliShort(p.deadline) : '') },
         { header: 'مبلغ قرارداد', value: (p) => p.contractValue },
-        { header: 'دریافت‌شده', value: (p) => projectFinance(p, d.transactions).received },
-        { header: 'مانده', value: (p) => projectFinance(p, d.transactions).remaining },
-        { header: 'هزینه‌ها', value: (p) => projectFinance(p, d.transactions).expenses },
-        { header: 'پیشرفت٪', value: (p) => projectProgress(p, d.tasks) },
+        { header: 'دریافت‌شده', value: (p) => fin(p).received },
+        { header: 'مانده', value: (p) => fin(p).remaining },
+        { header: 'هزینه‌ها', value: (p) => fin(p).expenses },
+        { header: 'پیشرفت٪', value: (p) => prog(p) },
       ]),
       `projects-${today}.csv`,
       'text/csv;charset=utf-8',
@@ -203,7 +214,7 @@ export default function Projects({ activeOnly = false }: { activeOnly?: boolean 
       ) : view === 'cards' ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p) => (
-            <ProjectCard key={p.id} project={p} today={today} customerName={cust.get(p.customerId ?? '')} progress={projectProgress(p, d.tasks)} remaining={projectFinance(p, d.transactions).remaining} openTasks={openTaskCount(p, d.tasks)} />
+            <ProjectCard key={p.id} project={p} today={today} customerName={cust.get(p.customerId ?? '')} progress={prog(p)} remaining={fin(p).remaining} openTasks={openIdx.get(p.id) ?? 0} />
           ))}
         </div>
       ) : (
@@ -224,7 +235,7 @@ export default function Projects({ activeOnly = false }: { activeOnly?: boolean 
                   </div>
                 </div>
                 <div className="w-20">
-                  <Progress value={projectProgress(p, d.tasks)} />
+                  <Progress value={prog(p)} />
                 </div>
               </div>
             )}

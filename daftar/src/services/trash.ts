@@ -121,22 +121,47 @@ export async function softDelete(name: TrashTable, id: string) {
 
 export async function restore(name: TrashTable, id: string) {
   if (name === 'transactions') return restoreTransaction(id);
+  const row = await table(name).get(id);
+  assert(row, 'مورد پیدا نشد.');
   await table(name).update(id, { deletedAt: null } as never);
 }
 
-/** Permanently removes a row from the recycle bin. */
-export async function purge(name: TrashTable, id: string) {
+/** Reminder entity type for each trash table (reminders of a purged entity are removed with it). */
+const REMINDER_ENTITY: Partial<Record<TrashTable, string>> = {
+  tasks: 'task',
+  projects: 'project',
+  obligations: 'obligation',
+  installment_plans: 'installment_plan',
+  follow_ups: 'follow_up',
+  customers: 'customer',
+  leads: 'lead',
+  growth_activities: 'growth',
+};
+
+/**
+ * Permanently removes a row from the recycle bin.
+ * Foreign keys pointing at it are set to null (financial rows are never deleted as a side effect,
+ * so totals stay correct); rows that only exist *for* it are removed: its reminders, installments,
+ * growth history, and follow-ups / communication history left with neither a customer nor a lead.
+ */
+export async function purge(name: TrashTable, id: string, opts: { ignoreMissing?: boolean } = {}) {
   const d = db();
   const refs = REFERENCES[name] ?? [];
-  const tables = [table(name), ...refs.map(([t]) => d[t] as Table), d.installments, d.transactions];
+  const tables = [table(name), ...refs.map(([t]) => d[t] as Table), d.installments, d.transactions, d.reminders, d.growth_occurrences, d.follow_ups, d.interactions];
   await d.transaction('rw', Array.from(new Set(tables)), async () => {
     const row = await table(name).get(id);
+    if (!row && opts.ignoreMissing) return;
     assert(row, 'مورد پیدا نشد.');
     if (!row.deletedAt) throw new UserError('فقط موارد داخل سطل بازیافت را می‌توان برای همیشه حذف کرد.');
     for (const [t, col] of refs) {
       const tbl = d[t] as Table<Record<string, unknown>, string>;
       const rows = await tbl.filter((r) => r[col] === id).toArray();
       for (const r of rows) await tbl.update(r.id as string, { [col]: null });
+    }
+    if (name === 'customers' || name === 'leads') {
+      // follow-ups / interactions that now belong to nobody
+      await d.follow_ups.filter((f) => !f.customerId && !f.leadId).delete();
+      await d.interactions.filter((i) => !i.customerId && !i.leadId).delete();
     }
     if (name === 'installment_plans') {
       const insts = await d.installments.where('planId').equals(id).toArray();
@@ -146,6 +171,9 @@ export async function purge(name: TrashTable, id: string) {
       }
       await d.installments.where('planId').equals(id).delete();
     }
+    if (name === 'growth_activities') await d.growth_occurrences.where('activityId').equals(id).delete();
+    const entityType = REMINDER_ENTITY[name];
+    if (entityType) await d.reminders.where('[entityType+entityId]').equals([entityType, id]).delete();
     await table(name).delete(id);
   });
 }
@@ -158,5 +186,6 @@ export interface TrashItem {
 }
 
 export async function emptyTrash(items: TrashItem[]) {
-  for (const it of items) await purge(it.table, it.id);
+  // an item may already have been removed as a dependency of an earlier one
+  for (const it of items) await purge(it.table, it.id, { ignoreMissing: true });
 }

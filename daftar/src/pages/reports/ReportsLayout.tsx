@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Outlet, useOutletContext } from 'react-router';
 import { ChartColumn, Printer } from 'lucide-react';
 import { PageHeader, SubNav } from '@/components/ui/Page';
@@ -18,7 +19,8 @@ export function useReportRange() {
 export default function ReportsLayout() {
   const today = useToday();
   const { value, setValue, range } = useRange(today, { preset: 'this_month' });
-  const effective = range ?? { from: '2000-01-01', to: today };
+  // custom range not picked yet → all time (memoised so charts don't recompute on every render)
+  const effective = useMemo(() => range ?? { from: '2000-01-01', to: today }, [range, today]);
   return (
     <div>
       <PageHeader

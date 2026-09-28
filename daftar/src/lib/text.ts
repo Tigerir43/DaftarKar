@@ -11,7 +11,11 @@ export function normalizeText(s: string | null | undefined): string {
     .replace(/[أإآ]/g, 'ا')
     .replace(/ؤ/g, 'و')
     .replace(/[ً-ٰٟ]/g, '')
-    .replace(/[‌‏‎]/g, ' ')
+    // thousands separators between digits: "1,500,000" / "۱٬۵۰۰٬۰۰۰" match 1500000
+    .replace(/(\d)[,٬،](?=\d)/g, '$1')
+    // ZWNJ: "می‌شود" matches "میشود" and "می شود" (both sides normalise the same way)
+    .replace(/‌/g, '')
+    .replace(/[‏‎]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

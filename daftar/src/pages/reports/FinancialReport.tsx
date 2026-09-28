@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useData } from '@/store/data';
 import { useToday } from '@/hooks/useToday';
-import { useBalances, usePaidMaps } from '@/hooks/useDerived';
+import { useBalances, useObligationTotals, usePaidMaps } from '@/hooks/useDerived';
 import { diffDays, formatJalali, formatJalaliShort } from '@/lib/dates';
 import { faDigits } from '@/lib/digits';
 import { ACCOUNT_TYPE, OBLIGATION_STATUS } from '@/domain/labels';
@@ -31,7 +31,7 @@ export default function FinancialReport() {
   const long = diffDays(range.to, range.from) > 62;
   const [grain, setGrain] = useState<'day' | 'month'>(long ? 'month' : 'day');
   const effectiveGrain = long && grain === 'day' && diffDays(range.to, range.from) > 120 ? 'month' : grain;
-  const summary = periodSummary(d.txs, range);
+  const summary = useMemo(() => periodSummary(d.txs, range), [d.txs, range]);
   const catMap = useMemo(() => new Map(d.categories.map((c) => [c.id, c])), [d.categories]);
   const series = useMemo(
     () =>
@@ -41,15 +41,17 @@ export default function FinancialReport() {
     [d.txs, range, effectiveGrain],
   );
   const cash = useMemo(() => cashFlowSeries(d.accounts, d.txs, range), [d.accounts, d.txs, range]);
-  const incomeCats = categoryBreakdown(d.txs, 'income', catMap, range);
-  const expenseCats = categoryBreakdown(d.txs, 'expense', catMap, range);
+  const incomeCats = useMemo(() => categoryBreakdown(d.txs, 'income', catMap, range), [d.txs, catMap, range]);
+  const expenseCats = useMemo(() => categoryBreakdown(d.txs, 'expense', catMap, range), [d.txs, catMap, range]);
   const obligations = useMemo(
     () => d.obligations.filter((o) => !o.deletedAt).map((o) => ({ o, s: obligationSummary(o, paid.obligations.get(o.id) ?? 0, today) })).filter((x) => x.s.remaining > 0),
     [d.obligations, paid, today],
   );
   const plans = useMemo(() => d.plans.filter((p) => !p.deletedAt && !p.cancelledAt).map((p) => ({ p, s: planSummary(p, d.installments, paid.installments, today) })), [d.plans, d.installments, paid, today]);
-  const recTotal = obligations.filter((x) => x.o.direction === 'receivable').reduce((s, x) => s + x.s.remaining, 0);
-  const payTotal = obligations.filter((x) => x.o.direction === 'payable').reduce((s, x) => s + x.s.remaining, 0);
+  // same definition as the dashboard: open receivables/payables + remaining installments
+  const totals = useObligationTotals();
+  const recTotal = totals.receivable;
+  const payTotal = totals.payable;
 
   return (
     <div className="space-y-6">
@@ -148,10 +150,12 @@ export default function FinancialReport() {
             <div className="rounded-xl bg-info-soft p-3">
               <div className="text-xs text-info-ink">مطالبات</div>
               <Money amount={recTotal} className="font-bold" />
+              <div className="mt-0.5 text-[0.7rem] text-fg-subtle">شامل اقساط: <Money amount={totals.receivableInstallments} /></div>
             </div>
             <div className="rounded-xl bg-orange-soft p-3">
               <div className="text-xs text-orange-ink">بدهی‌ها</div>
               <Money amount={payTotal} className="font-bold" />
+              <div className="mt-0.5 text-[0.7rem] text-fg-subtle">شامل اقساط: <Money amount={totals.payableInstallments} /></div>
             </div>
           </div>
           <table className="w-full text-sm">

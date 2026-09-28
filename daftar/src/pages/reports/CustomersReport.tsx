@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useData } from '@/store/data';
 import { faDigits, formatNumber, formatPercent } from '@/lib/digits';
-import { eachJalaliMonth, formatJalaliMonth, inRange } from '@/lib/dates';
+import { eachJalaliMonth, formatJalaliMonth, inRange, localDateOf } from '@/lib/dates';
 import { LEAD_STATUS } from '@/domain/labels';
 import { customerReport } from '@/domain/reports';
 import type { LeadStatus } from '@/db/types';
@@ -29,7 +29,7 @@ export default function CustomersReport() {
         label: formatJalaliMonth(m.jy, m.jm).split(' ')[0],
         tooltipTitle: formatJalaliMonth(m.jy, m.jm),
         values: {
-          customers: d.customers.filter((c) => !c.deletedAt && inRange(c.createdAt.slice(0, 10), m.range)).length,
+          customers: d.customers.filter((c) => !c.deletedAt && inRange(localDateOf(c.createdAt), m.range)).length,
           leads: d.leads.filter((l) => !l.deletedAt && inRange(l.initialContactDate, m.range)).length,
         },
       })),

@@ -6,3 +6,5 @@ playwright-report
 *.tsbuildinfo
 .vite
 .smoke*.mjs
+/out
+/desktop-e2e/results

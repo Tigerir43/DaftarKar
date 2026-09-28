@@ -110,10 +110,14 @@ export function CustomerForm({ req, close }: Props<'customer'>) {
       </Grid>
       <MoreSection label="اطلاعات تماس و جزئیات بیشتر" defaultOpen={!!existing}>
         <Grid>
-          <Field label="واتساپ">
-            <Checkbox checked={v.sameWhatsapp} onChange={f.set('sameWhatsapp')} label="همان شماره موبایل" />
-            {!v.sameWhatsapp && <Input value={v.whatsapp} onChange={(e) => f.set('whatsapp')(e.target.value)} inputMode="tel" dir="ltr" className="text-left" />}
-          </Field>
+          <div className="flex flex-col gap-1.5">
+            <Checkbox checked={v.sameWhatsapp} onChange={f.set('sameWhatsapp')} label="واتساپ همان شماره موبایل است" className="min-h-6" />
+            {!v.sameWhatsapp && (
+              <Field label="شماره واتساپ">
+                <Input value={v.whatsapp} onChange={(e) => f.set('whatsapp')(e.target.value)} inputMode="tel" dir="ltr" className="text-left" />
+              </Field>
+            )}
+          </div>
           <Field label="تلفن دوم">
             <Input value={v.phone2} onChange={(e) => f.set('phone2')(e.target.value)} inputMode="tel" dir="ltr" className="text-left" />
           </Field>

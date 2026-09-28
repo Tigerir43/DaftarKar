@@ -13,6 +13,7 @@ import { IDEA_STATUS, PRIORITY, PRIORITY_RANK, options } from '@/domain/labels';
 import type { IdeaStatus } from '@/db/types';
 import { convertIdeaToProject, convertIdeaToTask, createIdea, setIdeaStatus } from '@/services/content';
 import { softDelete } from '@/services/trash';
+import { useBusyAction } from '@/hooks/useBusyAction';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Field';
@@ -44,14 +45,13 @@ export default function Ideas() {
       );
   }, [d.ideas, status, cat, priority, q, sort]);
 
+  const quickAction = useBusyAction();
   const addQuick = () => {
     if (!quick.trim()) return;
-    createIdea({ title: quick })
-      .then(() => {
-        setQuick('');
-        toast.success('ایده ثبت شد');
-      })
-      .catch((e) => toast.error(toUserMessage(e)));
+    quickAction.run(async () => {
+      await createIdea({ title: quick });
+      setQuick('');
+    }, 'ایده ثبت شد');
   };
 
   return (
@@ -66,7 +66,7 @@ export default function Ideas() {
           }}
         >
           <Input value={quick} onChange={(e) => setQuick(e.target.value)} placeholder="💡 ایده جدید… (Enter برای ثبت)" aria-label="عنوان ایده جدید" />
-          <Button type="submit" variant="primary" disabled={!quick.trim()} icon={<Plus className="size-4" />}>
+          <Button type="submit" variant="primary" disabled={!quick.trim()} loading={quickAction.busy} icon={<Plus className="size-4" />}>
             ثبت
           </Button>
         </form>

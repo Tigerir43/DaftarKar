@@ -25,7 +25,7 @@ import {
   updateInstallmentPlan,
   updateObligation,
 } from '@/services/obligations';
-import { setEntityReminder } from '@/services/reminders';
+import { setEntityReminder, setPlanReminder } from '@/services/reminders';
 import {
   FormModal,
   Grid,
@@ -541,9 +541,8 @@ export function InstallmentPlanForm({ req, close }: Props<'installment_plan'>) {
     run(async () => {
       const input = { ...v, totalAmount: total };
       const id = existing ? (await updateInstallmentPlan(existing.id, input), existing.id) : (await createInstallmentPlan(input)).id;
-      // a relative reminder per plan tracks the next unpaid installment (kept in sync on the installments page)
-      const firstOpen = preview?.find((p) => p.d >= todayISO())?.d ?? null;
-      await setEntityReminder('installment_plan', id, `قسط: ${v.title}`, firstOpen, v.reminder, 'high');
+      // one relative reminder per plan, always pointing at the next unpaid installment (moves after each payment)
+      await setPlanReminder(id, `قسط: ${v.title}`, v.reminder);
       close();
     }, existing ? 'طرح اقساط ویرایش شد' : 'طرح اقساط ایجاد شد و اقساط به‌طور خودکار ساخته شدند');
   }

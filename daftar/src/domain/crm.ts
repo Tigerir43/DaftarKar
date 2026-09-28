@@ -31,7 +31,25 @@ export function nextFollowUp(followUps: FollowUp[], target: { customerId?: strin
   return sortFollowUps(list)[0] ?? null;
 }
 
-export const isLeadOpen = (l: Lead) => !l.deletedAt && OPEN_LEAD_STATUSES.includes(l.status);
+/** Earliest active follow-up date per customer and per lead, computed in one pass (for list pages). */
+export function nextFollowUpIndex(followUps: FollowUp[]): { byCustomer: Map<string, string>; byLead: Map<string, string> } {
+  const byCustomer = new Map<string, string>();
+  const byLead = new Map<string, string>();
+  for (const f of followUps) {
+    if (!isFollowUpActive(f)) continue;
+    if (f.customerId) {
+      const cur = byCustomer.get(f.customerId);
+      if (!cur || f.dueDate < cur) byCustomer.set(f.customerId, f.dueDate);
+    }
+    if (f.leadId) {
+      const cur = byLead.get(f.leadId);
+      if (!cur || f.dueDate < cur) byLead.set(f.leadId, f.dueDate);
+    }
+  }
+  return { byCustomer, byLead };
+}
+
+export const isLeadOpen =(l: Lead) => !l.deletedAt && OPEN_LEAD_STATUSES.includes(l.status);
 
 /** Whether follow-up reminders may be generated for this lead. */
 export function leadAllowsFollowUp(l: Lead): boolean {

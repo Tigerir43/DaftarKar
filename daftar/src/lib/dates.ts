@@ -38,6 +38,14 @@ export function dateToISO(date: Date): ISODate {
   return makeISO(date.getFullYear(), date.getMonth() + 1, date.getDate());
 }
 
+/**
+ * Local calendar date of a stored timestamp. Never use `timestamp.slice(0, 10)`: that is the UTC
+ * date, which is the previous day for anything recorded between 00:00 and 03:30 Tehran time.
+ */
+export function localDateOf(isoDateTime: string): ISODate {
+  return dateToISO(new Date(isoDateTime));
+}
+
 export function todayISO(now: Date = new Date()): ISODate {
   return dateToISO(now);
 }

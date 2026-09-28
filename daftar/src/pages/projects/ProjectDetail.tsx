@@ -24,9 +24,9 @@ import { useToday } from '@/hooks/useToday';
 import { usePaidMaps } from '@/hooks/useDerived';
 import { cn } from '@/lib/cn';
 import { faDigits, formatPercent } from '@/lib/digits';
-import { formatJalali } from '@/lib/dates';
+import { formatDateTime, formatJalali, localDateOf } from '@/lib/dates';
 import { safeHref } from '@/lib/text';
-import { toUserMessage } from '@/lib/errors';
+import { useBusyAction } from '@/hooks/useBusyAction';
 import { PROJECT_STATUS, OBLIGATION_STATUS, options } from '@/domain/labels';
 import { isProjectOverdue, projectDaysRemaining, projectFinance, projectProgress } from '@/domain/projects';
 import { obligationSummary, planSummary } from '@/domain/obligations';
@@ -67,6 +67,8 @@ export default function ProjectDetail() {
   const paid = usePaidMaps();
   const [noteText, setNoteText] = useState('');
   const [quickTask, setQuickTask] = useState('');
+  const taskAction = useBusyAction();
+  const noteAction = useBusyAction();
   const p = d.projects.find((x) => x.id === id);
   const fin = useMemo(() => (p ? projectFinance(p, d.transactions) : null), [p, d.transactions]);
   const tasks = useMemo(() => d.tasks.filter((t) => !t.deletedAt && t.projectId === id), [d.tasks, id]);
@@ -86,12 +88,10 @@ export default function ProjectDetail() {
 
   const addTask = () => {
     if (!quickTask.trim()) return;
-    createTask({ title: quickTask, projectId: p.id, dueDate: null })
-      .then(() => {
-        setQuickTask('');
-        toast.success('تسک اضافه شد');
-      })
-      .catch((e) => toast.error(toUserMessage(e)));
+    taskAction.run(async () => {
+      await createTask({ title: quickTask, projectId: p.id, dueDate: null });
+      setQuickTask('');
+    }, 'تسک اضافه شد');
   };
 
   return (
@@ -99,6 +99,7 @@ export default function ProjectDetail() {
       <Link to="/projects/active" className="inline-flex items-center gap-1 text-sm text-fg-subtle hover:text-fg">
         <ArrowRight className="size-4" /> پروژه‌ها
       </Link>
+      {p.deletedAt && <p className="rounded-xl bg-danger-soft px-4 py-2 text-sm text-danger-ink">این پروژه در سطل بازیافت است و در فهرست‌ها و گزارش‌های پروژه نمایش داده نمی‌شود (تراکنش‌های آن همچنان در حساب‌ها منظور می‌شوند).</p>}
       <Card className={cn('p-5', overdue && 'border-danger/40')}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
@@ -229,7 +230,7 @@ export default function ProjectDetail() {
                       <KeyValue label="وضعیت"><StatusBadge def={PROJECT_STATUS[p.status]} /></KeyValue>
                       <KeyValue label="تاریخ شروع"><DateText date={p.startDate} /></KeyValue>
                       <KeyValue label="موعد تحویل"><DateText date={p.deadline} /></KeyValue>
-                      {p.completedAt && <KeyValue label="تاریخ تکمیل"><DateText date={p.completedAt.slice(0, 10)} /></KeyValue>}
+                      {p.completedAt && <KeyValue label="تاریخ تکمیل"><DateText date={localDateOf(p.completedAt)} /></KeyValue>}
                       <KeyValue label="بودجه هزینه"><Money amount={p.budget} /></KeyValue>
                       <KeyValue label="تسک‌های باز">{faDigits(openTasks.length)}</KeyValue>
                     </dl>
@@ -252,7 +253,7 @@ export default function ProjectDetail() {
                   }}
                 >
                   <Input value={quickTask} onChange={(e) => setQuickTask(e.target.value)} placeholder="افزودن سریع تسک به این پروژه…" aria-label="عنوان تسک جدید" />
-                  <Button type="submit" variant="primary" icon={<Plus className="size-4" />} disabled={!quickTask.trim()}>
+                  <Button type="submit" variant="primary" icon={<Plus className="size-4" />} disabled={!quickTask.trim()} loading={taskAction.busy}>
                     افزودن
                   </Button>
                 </form>
@@ -359,17 +360,15 @@ export default function ProjectDetail() {
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (!noteText.trim()) return;
-                    addProjectNote(p.id, noteText)
-                      .then(() => {
-                        setNoteText('');
-                        toast.success('یادداشت اضافه شد');
-                      })
-                      .catch((err) => toast.error(toUserMessage(err)));
+                    noteAction.run(async () => {
+                      await addProjectNote(p.id, noteText);
+                      setNoteText('');
+                    }, 'یادداشت اضافه شد');
                   }}
                 >
                   <Textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="یادداشت جدید درباره این پروژه…" rows={2} aria-label="متن یادداشت" />
                   <div className="mt-2 flex justify-end">
-                    <Button type="submit" size="sm" variant="primary" icon={<Send className="size-4" />} disabled={!noteText.trim()}>
+                    <Button type="submit" size="sm" variant="primary" icon={<Send className="size-4" />} disabled={!noteText.trim()} loading={noteAction.busy}>
                       ثبت یادداشت
                     </Button>
                   </div>
@@ -382,7 +381,7 @@ export default function ProjectDetail() {
                       <li key={n.id}>
                         <button type="button" onClick={() => openForm({ type: 'note', id: n.id })} className="w-full px-5 py-3 text-start hover:bg-surface-2/60">
                           <p className="text-sm whitespace-pre-wrap">{n.content || n.title}</p>
-                          <span className="num mt-1 block text-xs text-fg-subtle">{formatJalali(n.createdAt.slice(0, 10))}</span>
+                          <span className="num mt-1 block text-xs text-fg-subtle">{formatDateTime(n.createdAt)}</span>
                         </button>
                       </li>
                     ))}

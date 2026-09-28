@@ -7,7 +7,7 @@ import { askConfirm, openForm } from '@/store/ui';
 import { cn } from '@/lib/cn';
 import { matchesQuery, normalizeUrl, safeHref } from '@/lib/text';
 import { faDigits } from '@/lib/digits';
-import { toUserMessage } from '@/lib/errors';
+import { useBusyAction } from '@/hooks/useBusyAction';
 import { PRICING_TYPE, options } from '@/domain/labels';
 import { createAiTool, toggleAiToolFavorite } from '@/services/content';
 import { softDelete } from '@/services/trash';
@@ -46,15 +46,14 @@ export default function AiTools() {
     return m;
   }, [d.tools]);
 
+  const quickAction = useBusyAction();
   function addQuick() {
     if (!quick.name.trim() || !quick.url.trim()) return toast.error('نام و آدرس را وارد کنید.');
     if (!normalizeUrl(quick.url)) return toast.error('آدرس وب‌سایت معتبر نیست.');
-    createAiTool(quick)
-      .then(() => {
-        setQuick({ name: '', url: '' });
-        toast.success('ابزار اضافه شد');
-      })
-      .catch((e) => toast.error(toUserMessage(e)));
+    quickAction.run(async () => {
+      await createAiTool(quick);
+      setQuick({ name: '', url: '' });
+    }, 'ابزار اضافه شد');
   }
 
   return (
@@ -70,7 +69,7 @@ export default function AiTools() {
         >
           <Input value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} placeholder="نام ابزار" aria-label="نام ابزار" />
           <Input value={quick.url} onChange={(e) => setQuick({ ...quick, url: e.target.value })} placeholder="آدرس وب‌سایت (example.com)" dir="ltr" className="text-left" aria-label="آدرس ابزار" />
-          <Button type="submit" variant="primary" icon={<Plus className="size-4" />}>
+          <Button type="submit" variant="primary" loading={quickAction.busy} icon={<Plus className="size-4" />}>
             افزودن سریع
           </Button>
         </form>

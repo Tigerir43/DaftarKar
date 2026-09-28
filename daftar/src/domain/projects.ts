@@ -27,6 +27,11 @@ export function projectFinance(project: Project, txs: Transaction[]): ProjectFin
     if (t.type === 'income') received += t.amount;
     else if (t.type === 'expense') expenses += t.amount;
   }
+  return financeFrom(project, received, expenses);
+}
+
+/** The single formula for project finance (used by both the per-project and the indexed variant). */
+function financeFrom(project: Project, received: number, expenses: number): ProjectFinance {
   const cv = project.contractValue;
   return {
     contractValue: cv,
@@ -38,6 +43,32 @@ export function projectFinance(project: Project, txs: Transaction[]): ProjectFin
     budget: project.budget,
     budgetUsedPercent: project.budget ? (expenses / project.budget) * 100 : null,
   };
+}
+
+/** Finance for many projects in one pass over the transactions (list pages, reports). */
+export function projectFinanceIndex(projects: Project[], txs: Transaction[]): Map<string, ProjectFinance> {
+  const received = new Map<string, number>();
+  const spent = new Map<string, number>();
+  for (const t of txs) {
+    if (t.deletedAt || !t.projectId) continue;
+    if (t.type === 'income') received.set(t.projectId, (received.get(t.projectId) ?? 0) + t.amount);
+    else if (t.type === 'expense') spent.set(t.projectId, (spent.get(t.projectId) ?? 0) + t.amount);
+  }
+  const out = new Map<string, ProjectFinance>();
+  for (const p of projects) out.set(p.id, financeFrom(p, received.get(p.id) ?? 0, spent.get(p.id) ?? 0));
+  return out;
+}
+
+/** Progress for many projects in one pass over the tasks. */
+export function projectProgressIndex(projects: Project[], tasks: Task[]): Map<string, number> {
+  const byProject = new Map<string, Task[]>();
+  for (const t of tasks) {
+    if (t.deletedAt || !t.projectId) continue;
+    const list = byProject.get(t.projectId);
+    if (list) list.push(t);
+    else byProject.set(t.projectId, [t]);
+  }
+  return new Map(projects.map((p) => [p.id, projectProgress(p, byProject.get(p.id) ?? [])]));
 }
 
 export function projectTasks(project: Project, tasks: Task[]): Task[] {

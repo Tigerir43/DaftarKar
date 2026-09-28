@@ -24,6 +24,7 @@ import { formatMoney } from '@/lib/money';
 import { isFollowUpActive } from './crm';
 import { isActivityLive } from './growth';
 import { PRIORITY_RANK } from './labels';
+import { isFollowUpTargetAlive, reminderLinkGuard } from './links';
 import { obligationSummary, paidByInstallment, paidByObligation, planSummary } from './obligations';
 import { isProjectOpen } from './projects';
 import { isReminderActive, reminderDay } from './reminders';
@@ -189,8 +190,9 @@ export function computeAttention(input: AttentionInput, today: ISODate): Attenti
   const customers = new Map(input.customers.map((c) => [c.id, c]));
   const leads = new Map(input.leads.map((l) => [l.id, l]));
   for (const f of input.follow_ups) {
-    if (!isFollowUpActive(f) || f.dueDate > today) continue;
-    const isLead = !!f.leadId;
+    if (!isFollowUpActive(f) || f.dueDate > today || !isFollowUpTargetAlive(f, customers, leads)) continue;
+    // a converted lead's follow-ups carry both ids — they now belong to the customer
+    const isLead = !f.customerId && !!f.leadId;
     const name = isLead ? leads.get(f.leadId!)?.name : customers.get(f.customerId ?? '')?.fullName;
     items.push({
       key: `fu:${f.id}:${f.dueDate}`,
@@ -223,9 +225,10 @@ export function computeAttention(input: AttentionInput, today: ISODate): Attenti
     });
   }
 
-  // reminders whose trigger day has arrived
+  // reminders whose trigger day has arrived (skipping reminders of completed / paid / deleted items)
+  const linkOpen = reminderLinkGuard(input, today);
   for (const rem of input.reminders) {
-    if (!isReminderActive(rem)) continue;
+    if (!isReminderActive(rem) || !linkOpen(rem)) continue;
     const day = reminderDay(rem);
     if (day > today) continue;
     items.push({

@@ -3,6 +3,7 @@ import { formatMoney } from '@/lib/money';
 import { UserError } from '@/lib/errors';
 import { paidByInstallment, paidByObligation } from '@/domain/obligations';
 import { assert, db, logActivity, newId, now, optText, requireAmount, requireDate, requireRef, requireText } from './base';
+import { syncPlanReminder } from './reminders';
 
 export interface TransactionInput {
   type: TransactionType;
@@ -35,11 +36,24 @@ const TX_TABLES = () => {
     d.installments,
     d.installment_plans,
     d.activity_log,
+    d.reminders,
   ];
 };
 
-async function validate(input: TransactionInput, editingId?: ID): Promise<Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>> {
+/**
+ * Validates a transaction. When editing/restoring (`existing` given), links that are unchanged are
+ * accepted even if the linked customer/project/campaign is now in the recycle bin or the linked
+ * receivable/installment plan was cancelled — otherwise old records could never be corrected.
+ * New links and changed amounts are always fully checked (no over-payment).
+ */
+async function validate(input: TransactionInput, existing?: Transaction): Promise<Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>> {
   const d = db();
+  const editingId = existing?.id;
+  const keep = <K extends 'customerId' | 'projectId' | 'campaignId'>(k: K, v: ID | null | undefined) => !!existing && !!v && existing[k] === v;
+  const ref = async <T extends { deletedAt?: string | null }>(k: 'customerId' | 'projectId' | 'campaignId', table: import('dexie').Table<T, string>, v: ID | null | undefined, label: string) => {
+    if (keep(k, v) && (await table.get(v!))) return v!;
+    return requireRef(table, v, label);
+  };
   assert(['income', 'expense', 'transfer'].includes(input.type), 'نوع تراکنش نامعتبر است.');
   const amount = requireAmount(input.amount);
   const date = requireDate(input.date);
@@ -59,22 +73,27 @@ async function validate(input: TransactionInput, editingId?: ID): Promise<Omit<T
     categoryId = cat.id;
   }
   const isTransfer = input.type === 'transfer';
-  const customerId = isTransfer ? null : await requireRef(d.customers, input.customerId, 'مشتری');
-  const projectId = isTransfer ? null : await requireRef(d.projects, input.projectId, 'پروژه');
-  const campaignId = isTransfer ? null : await requireRef(d.advertising_campaigns, input.campaignId, 'کمپین');
+  const customerId = isTransfer ? null : await ref('customerId', d.customers, input.customerId, 'مشتری');
+  const projectId = isTransfer ? null : await ref('projectId', d.projects, input.projectId, 'پروژه');
+  const campaignId = isTransfer ? null : await ref('campaignId', d.advertising_campaigns, input.campaignId, 'کمپین');
+  // an existing payment keeps its link; only an increased amount is re-checked against the balance
+  const sameLinkUnchangedOrLess = (k: 'obligationId' | 'installmentId', v: ID) => !!existing && !existing.deletedAt && existing[k] === v && amount <= existing.amount;
 
   // payments towards a receivable / payable
   let obligationId: ID | null = null;
   if (input.obligationId && !isTransfer) {
     const ob = await d.obligations.get(input.obligationId);
-    assert(ob && !ob.deletedAt, 'مطالبه یا بدهی مرتبط پیدا نشد.');
-    assert(!ob.cancelledAt, 'این مورد لغو شده است و پرداختی برای آن ثبت نمی‌شود.');
+    assert(ob, 'مطالبه یا بدهی مرتبط پیدا نشد.');
     const expected = ob.direction === 'receivable' ? 'income' : 'expense';
     assert(input.type === expected, ob.direction === 'receivable' ? 'دریافت مطالبه باید از نوع درآمد باشد.' : 'پرداخت بدهی باید از نوع هزینه باشد.');
-    const txs = await d.transactions.where('obligationId').equals(ob.id).toArray();
-    const paid = paidByObligation(txs.filter((t) => t.id !== editingId)).get(ob.id) ?? 0;
-    const remaining = ob.amount - paid;
-    assert(amount <= remaining, `مبلغ پرداخت بیشتر از مانده (${formatMoney(Math.max(0, remaining))}) است.`);
+    if (!sameLinkUnchangedOrLess('obligationId', ob.id)) {
+      assert(!ob.deletedAt, 'مطالبه یا بدهی مرتبط در سطل بازیافت است؛ ابتدا آن را بازگردانید.');
+      assert(!ob.cancelledAt, 'این مورد لغو شده است و پرداختی برای آن ثبت نمی‌شود.');
+      const txs = await d.transactions.where('obligationId').equals(ob.id).toArray();
+      const paid = paidByObligation(txs.filter((t) => t.id !== editingId)).get(ob.id) ?? 0;
+      const remaining = ob.amount - paid;
+      assert(amount <= remaining, `مبلغ پرداخت بیشتر از مانده (${formatMoney(Math.max(0, remaining))}) است.`);
+    }
     obligationId = ob.id;
   }
   let installmentId: ID | null = null;
@@ -82,14 +101,17 @@ async function validate(input: TransactionInput, editingId?: ID): Promise<Omit<T
     const inst = await d.installments.get(input.installmentId);
     assert(inst, 'قسط مرتبط پیدا نشد.');
     const plan = await d.installment_plans.get(inst.planId);
-    assert(plan && !plan.deletedAt, 'طرح اقساط مرتبط پیدا نشد.');
-    assert(!plan.cancelledAt, 'این طرح اقساط لغو شده است.');
+    assert(plan, 'طرح اقساط مرتبط پیدا نشد.');
     const expected = plan.direction === 'receivable' ? 'income' : 'expense';
     assert(input.type === expected, plan.direction === 'receivable' ? 'دریافت قسط باید از نوع درآمد باشد.' : 'پرداخت قسط باید از نوع هزینه باشد.');
-    const txs = await d.transactions.where('installmentId').equals(inst.id).toArray();
-    const paid = paidByInstallment(txs.filter((t) => t.id !== editingId)).get(inst.id) ?? 0;
-    const remaining = inst.amount - paid;
-    assert(amount <= remaining, `مبلغ بیشتر از مانده این قسط (${formatMoney(Math.max(0, remaining))}) است.`);
+    if (!sameLinkUnchangedOrLess('installmentId', inst.id)) {
+      assert(!plan.deletedAt, 'طرح اقساط مرتبط در سطل بازیافت است؛ ابتدا آن را بازگردانید.');
+      assert(!plan.cancelledAt, 'این طرح اقساط لغو شده است.');
+      const txs = await d.transactions.where('installmentId').equals(inst.id).toArray();
+      const paid = paidByInstallment(txs.filter((t) => t.id !== editingId)).get(inst.id) ?? 0;
+      const remaining = inst.amount - paid;
+      assert(amount <= remaining, `مبلغ بیشتر از مانده این قسط (${formatMoney(Math.max(0, remaining))}) است.`);
+    }
     installmentId = inst.id;
   }
   return {
@@ -142,8 +164,9 @@ export async function updateTransaction(id: ID, input: TransactionInput): Promis
   await d.transaction('rw', TX_TABLES(), async () => {
     const existing = await d.transactions.get(id);
     assert(existing && !existing.deletedAt, 'تراکنش پیدا نشد.');
-    const data = await validate(input, id);
+    const data = await validate(input, existing);
     await d.transactions.update(id, { ...data, updatedAt: now() });
+    await syncInstallmentReminders(existing.installmentId, data.installmentId);
     if (data.projectId || data.customerId) {
       await logActivity({
         entityType: 'transaction',
@@ -160,10 +183,11 @@ export async function updateTransaction(id: ID, input: TransactionInput): Promis
 /** Moves a transaction to the recycle bin. All balances & reports exclude it immediately; it can be restored. */
 export async function deleteTransaction(id: ID): Promise<void> {
   const d = db();
-  await d.transaction('rw', [d.transactions, d.activity_log], async () => {
+  await d.transaction('rw', [d.transactions, d.activity_log, d.installments, d.reminders], async () => {
     const t = await d.transactions.get(id);
     assert(t, 'تراکنش پیدا نشد.');
     await d.transactions.update(id, { deletedAt: now(), updatedAt: now() });
+    await syncInstallmentReminders(t.installmentId);
     await logActivity({
       entityType: 'transaction',
       entityId: id,
@@ -180,10 +204,23 @@ export async function restoreTransaction(id: ID): Promise<void> {
   await d.transaction('rw', TX_TABLES(), async () => {
     const t = await d.transactions.get(id);
     assert(t, 'تراکنش پیدا نشد.');
-    // re-validate so restoring cannot over-pay an obligation / installment
-    await validate(t, id);
+    // re-validate as if new (existing is deleted) so restoring cannot over-pay an obligation / installment
+    await validate(t, t);
     await d.transactions.update(id, { deletedAt: null, updatedAt: now() });
+    await syncInstallmentReminders(t.installmentId);
   });
+}
+
+/** Keeps installment-plan reminders on the next unpaid installment after a payment changes. */
+async function syncInstallmentReminders(...installmentIds: (ID | null | undefined)[]) {
+  const d = db();
+  const planIds = new Set<string>();
+  for (const iid of installmentIds) {
+    if (!iid) continue;
+    const inst = await d.installments.get(iid);
+    if (inst) planIds.add(inst.planId);
+  }
+  for (const p of planIds) await syncPlanReminder(p);
 }
 
 // ------------------------------------------------------------------ accounts

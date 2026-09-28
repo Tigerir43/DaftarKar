@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Download, Kanban, List, Plus, UserPlus, UserRoundCheck } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
@@ -13,7 +13,7 @@ import { formatJalaliShort, relativeDay, weekRangeOf } from '@/lib/dates';
 import { toCsv, downloadFile } from '@/lib/csv';
 import { toUserMessage } from '@/lib/errors';
 import { LEAD_STATUS, OPEN_LEAD_STATUSES, options } from '@/domain/labels';
-import { nextFollowUp } from '@/domain/crm';
+import { nextFollowUpIndex } from '@/domain/crm';
 import type { Lead, LeadStatus } from '@/db/types';
 import { setLeadStatus } from '@/services/crm';
 import { Card } from '@/components/ui/Card';
@@ -40,11 +40,12 @@ export default function Leads() {
   const [fuFilter, setFuFilter] = useState('');
   const ch = useMemo(() => new Map(d.channels.map((c) => [c.id, c.name])), [d.channels]);
   const week = weekRangeOf(today);
+  const fuIdx = useMemo(() => nextFollowUpIndex(d.follow_ups).byLead, [d.follow_ups]);
   const rows: Row[] = useMemo(
     () =>
       d.leads
         .filter((l) => !l.deletedAt)
-        .map((l) => ({ ...l, nextFu: nextFollowUp(d.follow_ups, { leadId: l.id })?.dueDate ?? null }))
+        .map((l) => ({ ...l, nextFu: fuIdx.get(l.id) ?? null }))
         .filter((l) => {
           if (status === 'open' && !OPEN_LEAD_STATUSES.includes(l.status)) return false;
           if (status && status !== 'open' && status !== 'all' && l.status !== status) return false;
@@ -55,7 +56,7 @@ export default function Leads() {
           if (fuFilter === 'none' && l.nextFu) return false;
           return !q || matchesQuery(q, l.name, l.phone, l.business, l.requestedService, l.notes);
         }),
-    [d, status, source, fuFilter, q, today, week.to],
+    [d, fuIdx, status, source, fuFilter, q, today, week.to],
   );
   const openValue = rows.filter((l) => OPEN_LEAD_STATUSES.includes(l.status)).reduce((s, l) => s + (l.estimatedValue ?? 0), 0);
 
@@ -178,7 +179,7 @@ export default function Leads() {
             {pipelineStatuses.map((st) => {
               const list = d.leads
                 .filter((l) => !l.deletedAt && l.status === st)
-                .map((l) => ({ ...l, nextFu: nextFollowUp(d.follow_ups, { leadId: l.id })?.dueDate ?? null }))
+                .map((l) => ({ ...l, nextFu: fuIdx.get(l.id) ?? null }))
                 .filter((l) => (!source || l.sourceChannelId === source) && (!q || matchesQuery(q, l.name, l.phone, l.business, l.requestedService)))
                 .sort((a, b) => (a.nextFu ?? '9999').localeCompare(b.nextFu ?? '9999'));
               return (
@@ -206,7 +207,10 @@ export default function Leads() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold">{l.name}</div>
+                            {/* real link so the card is reachable & openable by keyboard */}
+                            <Link to={`/leads/${l.id}`} onClick={(e) => e.stopPropagation()} className="block truncate text-sm font-semibold hover:text-primary-ink">
+                              {l.name}
+                            </Link>
                             <div className="truncate text-xs text-fg-subtle">{l.requestedService || l.business || '—'}</div>
                           </div>
                           <div onClick={(e) => e.stopPropagation()}>{leadMenu(l)}</div>

@@ -5,7 +5,7 @@ import { useData } from '@/store/data';
 import { askConfirm } from '@/store/ui';
 import { exportBackupJson, importBackup, listSnapshots, parseBackupText, restoreSnapshot, type ValidationResult } from '@/services/backup';
 import { downloadFile, toCsv } from '@/lib/csv';
-import { formatDateTime, formatJalaliShort, todayISO } from '@/lib/dates';
+import { formatDateTime, formatJalaliShort, localDateOf, todayISO } from '@/lib/dates';
 import { faDigits, formatNumber } from '@/lib/digits';
 import { toUserMessage } from '@/lib/errors';
 import { LEAD_STATUS, PRIORITY, PROJECT_STATUS, TASK_STATUS, TX_TYPE } from '@/domain/labels';
@@ -30,7 +30,7 @@ export function BackupSettings() {
     setBusy(true);
     try {
       const { json, fileName, records } = await exportBackupJson();
-      downloadFile(json, fileName, 'application/json');
+      if (!(await downloadFile(json, fileName, 'application/json'))) return; // save dialog cancelled
       toast.success(`فایل پشتیبان با ${faDigits(records)} رکورد ساخته شد`);
     } catch (e) {
       toast.error(toUserMessage(e, 'ساخت فایل پشتیبان ممکن نشد.'));
@@ -281,7 +281,7 @@ function CsvExports() {
           { header: 'شهر', value: (c) => c.city },
           { header: 'ایمیل', value: (c) => c.email },
           { header: 'اینستاگرام', value: (c) => c.instagram },
-          { header: 'تاریخ ثبت', value: (c) => d(c.createdAt.slice(0, 10)) },
+          { header: 'تاریخ ثبت', value: (c) => d(localDateOf(c.createdAt)) },
           { header: 'یادداشت', value: (c) => c.notes },
         ]),
     },

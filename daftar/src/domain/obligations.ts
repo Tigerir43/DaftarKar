@@ -93,6 +93,47 @@ export function installmentView(inst: Installment, paid: number, planCancelled: 
   return { ...inst, paid, remaining: planCancelled ? 0 : remaining, status, daysToDue };
 }
 
+export interface ObligationTotals {
+  /** open receivables + remaining receivable installments */
+  receivable: number;
+  payable: number;
+  receivableObligations: number;
+  payableObligations: number;
+  receivableInstallments: number;
+  payableInstallments: number;
+  overdueCount: number;
+}
+
+/** Outstanding amounts across receivables/payables and installment plans. The single definition used everywhere. */
+export function obligationTotals(
+  obligations: Obligation[],
+  plans: InstallmentPlan[],
+  installments: Installment[],
+  txs: Transaction[],
+  today: ISODate,
+): ObligationTotals {
+  const paidOb = paidByObligation(txs);
+  const paidInst = paidByInstallment(txs);
+  const t: ObligationTotals = { receivable: 0, payable: 0, receivableObligations: 0, payableObligations: 0, receivableInstallments: 0, payableInstallments: 0, overdueCount: 0 };
+  for (const o of obligations) {
+    if (o.deletedAt) continue;
+    const s = obligationSummary(o, paidOb.get(o.id) ?? 0, today);
+    if (o.direction === 'receivable') t.receivableObligations += s.remaining;
+    else t.payableObligations += s.remaining;
+    if (s.status === 'overdue') t.overdueCount++;
+  }
+  for (const p of plans) {
+    if (p.deletedAt) continue;
+    const s = planSummary(p, installments, paidInst, today);
+    if (p.direction === 'receivable') t.receivableInstallments += s.remainingAmount;
+    else t.payableInstallments += s.remainingAmount;
+    t.overdueCount += s.overdueCount;
+  }
+  t.receivable = t.receivableObligations + t.receivableInstallments;
+  t.payable = t.payableObligations + t.payableInstallments;
+  return t;
+}
+
 export interface PlanSummary {
   items: InstallmentView[];
   paidCount: number;

@@ -12,11 +12,15 @@ import { softDelete } from '@/services/trash';
 import { askConfirm, openForm } from '@/store/ui';
 import { Badge, PriorityBadge } from '@/components/ui/Badge';
 import { Menu } from '@/components/ui/Menu';
+import { runOncePerKey } from '@/hooks/useBusyAction';
 
+/** One-click completion. Repeated clicks while a completion is saving are ignored (no double occurrence). */
 export function complete(a: GrowthActivity, today: string, outcome: 'done' | 'skipped' = 'done') {
-  return resolveGrowthActivity(a.id, outcome, '', today)
-    .then((next) => toast.success(`${outcome === 'done' ? 'انجام شد' : 'رد شد'} · نوبت بعدی: ${relativeDay(next, today)}`))
-    .catch((e) => toast.error(toUserMessage(e)));
+  return runOncePerKey(`growth:${a.id}`, () =>
+    resolveGrowthActivity(a.id, outcome, '', today)
+      .then((next) => toast.success(`${outcome === 'done' ? 'انجام شد' : 'رد شد'} · نوبت بعدی: ${relativeDay(next, today)}`))
+      .catch((e) => toast.error(toUserMessage(e))),
+  );
 }
 
 export function ActivityRow({ a, today, categoryName, stats }: { a: GrowthActivity; today: string; categoryName?: string; stats?: { done: number; rate: number | null } }) {

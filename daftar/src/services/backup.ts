@@ -1,5 +1,6 @@
 import type { Table } from 'dexie';
 import { DATA_TABLES, DB_SCHEMA_VERSION, getAppMode, type DataTableName } from '@/db/db';
+import { ensureDefaults } from '@/db/defaults';
 import { formatJalaliShort, todayISO } from '@/lib/dates';
 import { toEnDigits } from '@/lib/digits';
 import { UserError } from '@/lib/errors';
@@ -259,32 +260,78 @@ export async function importBackup(result: ValidationResult, mode: 'replace' | '
   await takeSnapshot(mode === 'replace' ? 'پیش از بازیابی کامل' : 'پیش از ادغام پشتیبان');
   const d = db();
   const tables = result.data.tables;
+  // One transaction: if anything fails, IndexedDB rolls back and the current data is untouched.
   await d.transaction('rw', DATA_TABLES.map((t) => d[t] as Table), async () => {
-    for (const t of DATA_TABLES) {
-      const tbl = d[t] as Table;
-      const rows = tables[t] ?? [];
-      if (mode === 'replace') {
+    if (mode === 'replace') {
+      for (const t of DATA_TABLES) {
+        const tbl = d[t] as Table;
+        const rows = tables[t] ?? [];
         await tbl.clear();
         if (rows.length) await tbl.bulkAdd(rows);
-      } else if (rows.length) {
-        if (t === 'categories' || t === 'accounts' || t === 'advertising_channels') {
-          // unique names: skip incoming rows that clash with a different existing row
-          const existing = await tbl.toArray();
-          const keyOf = (r: Record<string, unknown>) => (t === 'categories' ? `${r.kind}|${r.name}` : String(r.name));
-          const taken = new Map(existing.map((r) => [keyOf(r as Record<string, unknown>), (r as { id: string }).id]));
-          const ok = (rows as Record<string, unknown>[]).filter((r) => {
-            const owner = taken.get(keyOf(r));
-            return !owner || owner === r.id;
-          });
-          await tbl.bulkPut(ok);
-        } else {
-          await tbl.bulkPut(rows);
-        }
       }
+      return;
+    }
+    const incoming = await prepareMerge(tables as Record<DataTableName, Row[]>);
+    for (const t of DATA_TABLES) {
+      // merging never overwrites the current preferences
+      if (t === 'app_settings') continue;
+      const rows = incoming[t];
+      if (rows.length) await (d[t] as Table).bulkPut(rows);
     }
   });
+  if (mode === 'replace' && !(tables.app_settings ?? []).length) await ensureDefaults(d);
   const records = Object.values(result.counts).reduce((a, b) => a + b, 0);
   await d.backup_history.add({ id: newId(), at: now(), kind: 'import', fileName, size: 0, recordCount: records, note: mode === 'replace' ? 'جایگزینی کامل' : 'ادغام' });
+}
+
+type Row = Record<string, unknown> & { id?: string };
+
+/** Unique keys mirrored from the DB schema. Incoming rows that clash are mapped onto the existing row. */
+const UNIQUE_KEYS: Partial<Record<DataTableName, (r: Row) => string>> = {
+  categories: (r) => `${r.kind}|${r.name}`,
+  accounts: (r) => String(r.name),
+  advertising_channels: (r) => String(r.name),
+  installments: (r) => `${r.planId}|${r.seq}`,
+};
+
+/**
+ * Prepares backup rows for a merge. Rows are upserted by id (so importing the same backup twice
+ * creates no duplicates). When an incoming account/category/channel/installment has the same unique
+ * key as an existing row with a different id (e.g. a backup from another device), it is not inserted;
+ * instead every foreign key pointing at it is rewritten to the existing row, so no transaction or
+ * record is left pointing at a missing account or category.
+ */
+async function prepareMerge(tables: Record<DataTableName, Row[]>): Promise<Record<DataTableName, Row[]>> {
+  const d = db();
+  const remap = new Map<string, string>();
+  const dropped = new Set<string>();
+  for (const [t, keyOf] of Object.entries(UNIQUE_KEYS) as [DataTableName, (r: Row) => string][]) {
+    const existing = (await (d[t] as Table).toArray()) as Row[];
+    const owner = new Map(existing.map((r) => [keyOf(r), r.id as string]));
+    for (const r of tables[t] ?? []) {
+      const o = owner.get(keyOf(r));
+      if (o && o !== r.id) {
+        remap.set(r.id as string, o);
+        dropped.add(`${t}:${r.id}`);
+      }
+    }
+  }
+  const out = {} as Record<DataTableName, Row[]>;
+  for (const t of DATA_TABLES) {
+    const fks = FK[t] ?? [];
+    out[t] = (tables[t] ?? [])
+      .filter((r) => !dropped.has(`${t}:${r.id}`))
+      .map((r) => {
+        if (!fks.length) return r;
+        const copy = { ...r };
+        for (const [col] of fks) {
+          const v = copy[col];
+          if (typeof v === 'string' && remap.has(v)) copy[col] = remap.get(v);
+        }
+        return copy;
+      });
+  }
+  return out;
 }
 
 export async function listSnapshots() {

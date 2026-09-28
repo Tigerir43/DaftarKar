@@ -7,6 +7,7 @@ import { isFollowUpActive } from './crm';
 import { isProjectOpen } from './projects';
 import { obligationSummary, paidByInstallment, paidByObligation, planSummary } from './obligations';
 import { isReminderActive, reminderDay } from './reminders';
+import { isFollowUpTargetAlive, reminderLinkGuard } from './links';
 import type { TargetType } from './attention';
 import type { Tone } from './labels';
 
@@ -47,11 +48,12 @@ export function calendarEvents(d: Data, range: DateRange, today: ISODate): Calen
     if (p.deletedAt || !p.deadline || p.status === 'cancelled' || !inRange(p.deadline, range)) continue;
     out.push({ key: `p${p.id}`, date: p.deadline, time: null, title: `تحویل: ${p.name}`, kind: 'project', done: !isProjectOpen(p), target: { type: 'project', id: p.id } });
   }
-  const cust = new Map(d.customers.map((c) => [c.id, c.fullName]));
-  const leads = new Map(d.leads.map((l) => [l.id, l.name]));
+  const custRows = new Map(d.customers.map((c) => [c.id, c]));
+  const leadRows = new Map(d.leads.map((l) => [l.id, l]));
   for (const f of d.follow_ups) {
     if (f.deletedAt || f.status === 'cancelled' || !inRange(f.dueDate, range)) continue;
-    const name = f.customerId ? cust.get(f.customerId) : f.leadId ? leads.get(f.leadId) : '';
+    if (!isFollowUpTargetAlive(f, custRows, leadRows)) continue;
+    const name = f.customerId ? custRows.get(f.customerId)?.fullName : f.leadId ? leadRows.get(f.leadId)?.name : '';
     out.push({ key: `f${f.id}`, date: f.dueDate, time: f.dueTime, title: `پیگیری ${name ?? ''}`, kind: 'follow_up', done: !isFollowUpActive(f), target: { type: 'follow_up', id: f.id } });
   }
   const paidInst = paidByInstallment(d.transactions);
@@ -88,13 +90,16 @@ export function calendarEvents(d: Data, range: DateRange, today: ISODate): Calen
     if (a.deletedAt || !a.isActive) continue;
     let date = a.nextDueDate;
     let guard = 0;
-    while (date <= range.to && guard++ < 400) {
+    // enough steps to project a daily activity several years ahead
+    while (date <= range.to && guard++ < 5000) {
       if (date >= range.from) out.push({ key: `g${a.id}${date}`, date, time: null, title: a.title, kind: 'growth', done: false, target: { type: 'growth', id: a.id } });
       date = stepRecurrence(date, { frequency: a.frequency, intervalDays: a.intervalDays });
     }
   }
+  const linkOpen = reminderLinkGuard(d, today);
   for (const r of d.reminders) {
     if (r.deletedAt || r.status === 'dismissed') continue;
+    if (isReminderActive(r) && !linkOpen(r)) continue; // reminder of a completed / paid / deleted item
     let date = reminderDay(r);
     let guard = 0;
     const active = isReminderActive(r);
@@ -102,7 +107,7 @@ export function calendarEvents(d: Data, range: DateRange, today: ISODate): Calen
       if (inRange(date, range)) out.push({ key: `r${r.id}${date}`, date, time: r.time, title: r.title, kind: 'reminder', done: !active, target: { type: 'reminder', id: r.id } });
       if (r.repeat === 'none' || !active) break;
       date = r.repeat === 'daily' ? addDays(date, 1) : r.repeat === 'weekly' ? addDays(date, 7) : r.repeat === 'monthly' ? addMonths(date, 1) : addMonths(date, 12);
-    } while (date <= range.to && guard++ < 400);
+    } while (date <= range.to && guard++ < 5000);
   }
   return out.sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.time ?? '99:99').localeCompare(b.time ?? '99:99')));
 }

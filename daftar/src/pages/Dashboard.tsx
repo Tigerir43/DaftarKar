@@ -30,22 +30,21 @@ import { useShallow } from 'zustand/react/shallow';
 import { useData, useSettings, alive } from '@/store/data';
 import { openForm } from '@/store/ui';
 import { useToday } from '@/hooks/useToday';
-import { useAttention, useBalances, usePaidMaps } from '@/hooks/useDerived';
+import { useAttention, useBalances, useLiveFollowUps, useObligationTotals, usePaidMaps, useReminderGuard } from '@/hooks/useDerived';
 import { cn } from '@/lib/cn';
 import { addDays, diffDays, formatJalali, monthRangeOf, presetRange, relativeDay } from '@/lib/dates';
 import { faDigits } from '@/lib/digits';
 import { formatMoney } from '@/lib/money';
-import { toUserMessage } from '@/lib/errors';
 import { periodSummary } from '@/domain/finance';
-import { obligationSummary, planSummary } from '@/domain/obligations';
+import { planSummary } from '@/domain/obligations';
 import { isProjectInProgress, openTaskCount, projectFinance, projectProgress, sortProjectsByUrgency } from '@/domain/projects';
 import { bucketTasks } from '@/domain/tasks';
-import { isFollowUpActive, sortFollowUps } from '@/domain/crm';
+import { sortFollowUps } from '@/domain/crm';
 import { isActivityLive } from '@/domain/growth';
 import { adSpend } from '@/domain/advertising';
 import { ATTENTION_LABEL, type AttentionItem } from '@/domain/attention';
 import { isReminderActive, reminderDay, reminderTriggerAt } from '@/domain/reminders';
-import { resolveGrowthActivity } from '@/services/growth';
+import { complete as completeGrowth } from '@/pages/growth/shared';
 import { completeReminder, snoozeReminder } from '@/services/reminders';
 import { updateSettings } from '@/services/settings';
 import { go, openEntity } from '@/app/navigate';
@@ -97,54 +96,49 @@ export default function Dashboard() {
   const balances = useBalances();
   const paid = usePaidMaps();
   const attention = useAttention();
-  const month = monthRangeOf(today);
-  const lastMonth = presetRange('last_month', today);
+  const totals = useObligationTotals();
+  const reminderOpen = useReminderGuard();
+  const liveFus = useLiveFollowUps();
+  const month = useMemo(() => monthRangeOf(today), [today]);
+  const lastMonth = useMemo(() => presetRange('last_month', today), [today]);
 
   const fin = useMemo(() => {
     const total = d.accounts.reduce((s, a) => s + (balances.get(a.id) ?? 0), 0);
     const cur = periodSummary(d.transactions, month);
     const prev = periodSummary(d.transactions, lastMonth);
-    let receivable = 0;
-    let payable = 0;
-    for (const o of alive(d.obligations)) {
-      const s = obligationSummary(o, paid.obligations.get(o.id) ?? 0, today);
-      if (o.direction === 'receivable') receivable += s.remaining;
-      else payable += s.remaining;
-    }
-    let nextInst: { date: string; count: number } = { date: '', count: 0 };
+    let installmentsSoon = 0;
     for (const p of alive(d.installment_plans)) {
+      if (p.cancelledAt) continue;
       const s = planSummary(p, d.installments, paid.installments, today);
-      if (p.direction === 'receivable') receivable += s.remainingAmount;
-      else payable += s.remainingAmount;
-      for (const i of s.items) if (i.remaining > 0 && !p.cancelledAt && i.dueDate >= today && i.dueDate <= addDays(today, 7)) nextInst = { date: i.dueDate, count: nextInst.count + 1 };
+      for (const i of s.items) if (i.remaining > 0 && i.dueDate >= today && i.dueDate <= addDays(today, 7)) installmentsSoon++;
     }
     const change = (a: number, b: number) => (b ? ((a - b) / Math.abs(b)) * 100 : null);
     return {
       total,
       cur,
-      receivable,
-      payable,
+      receivable: totals.receivable,
+      payable: totals.payable,
       incomeDelta: change(cur.income, prev.income),
       expenseDelta: change(cur.expense, prev.expense),
-      installmentsSoon: nextInst.count,
+      installmentsSoon,
       adSpend: adSpend(d.transactions, settings, month),
     };
-  }, [d, balances, paid, today, month, lastMonth, settings]);
+  }, [d, balances, paid, today, month, lastMonth, settings, totals]);
 
   const tasks = useMemo(() => bucketTasks(d.tasks, today), [d.tasks, today]);
   const projectsById = useMemo(() => new Map(d.projects.map((p) => [p.id, p])), [d.projects]);
   const customersById = useMemo(() => new Map(d.customers.map((c) => [c.id, c])), [d.customers]);
   const leadsById = useMemo(() => new Map(d.leads.map((l) => [l.id, l])), [d.leads]);
   const activeProjects = useMemo(() => sortProjectsByUrgency(d.projects.filter(isProjectInProgress), today), [d.projects, today]);
-  const followUps = useMemo(() => sortFollowUps(d.follow_ups.filter((f) => isFollowUpActive(f) && f.dueDate <= today)), [d.follow_ups, today]);
+  const followUps = useMemo(() => sortFollowUps(liveFus.filter((f) => f.dueDate <= today)), [liveFus, today]);
   const growthToday = useMemo(() => d.growth_activities.filter((a) => isActivityLive(a) && a.nextDueDate <= today).sort((a, b) => (a.nextDueDate < b.nextDueDate ? -1 : 1)), [d.growth_activities, today]);
   const upcomingReminders = useMemo(
     () =>
       d.reminders
-        .filter((r) => isReminderActive(r) && reminderDay(r) <= addDays(today, settings.reminders.upcomingWindowDays))
+        .filter((r) => isReminderActive(r) && reminderOpen(r) && reminderDay(r) <= addDays(today, settings.reminders.upcomingWindowDays))
         .sort((a, b) => reminderTriggerAt(a).getTime() - reminderTriggerAt(b).getTime())
         .slice(0, 6),
-    [d.reminders, today, settings.reminders.upcomingWindowDays],
+    [d.reminders, today, settings.reminders.upcomingWindowDays, reminderOpen],
   );
 
   const urgent = attention.filter((a) => a.category !== 'task_today' && a.category !== 'reminder' && !(a.category === 'growth_due' && a.severity === 'today'));
@@ -378,11 +372,7 @@ export default function Dashboard() {
                 <li key={a.id} className="flex items-center gap-3 px-5 py-3">
                   <button
                     type="button"
-                    onClick={() =>
-                      resolveGrowthActivity(a.id, 'done', '', today)
-                        .then((next) => toast.success(`انجام شد · نوبت بعدی ${relativeDay(next, today)}`))
-                        .catch((e) => toast.error(toUserMessage(e)))
-                    }
+                    onClick={() => completeGrowth(a, today)}
                     className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-success/60 text-success hover:bg-success-soft"
                     aria-label={`انجام شد: ${a.title}`}
                   >

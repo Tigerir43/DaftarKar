@@ -1,5 +1,5 @@
 import type { Account, Customer, Lead, Project, Transaction } from '@/db/types';
-import { addDays, eachDay, eachJalaliMonth, formatJalaliMonth, inRange, type DateRange } from '@/lib/dates';
+import { addDays, eachDay, eachJalaliMonth, formatJalaliMonth, inRange, localDateOf, type DateRange } from '@/lib/dates';
 import { netEffect, totalBalance } from './finance';
 import { isProjectInProgress, isProjectOverdue } from './projects';
 
@@ -85,7 +85,7 @@ export function customerReport(
   range: DateRange,
 ): CustomerReport {
   const live = customers.filter((c) => !c.deletedAt && !c.archivedAt);
-  const newCustomers = live.filter((c) => inRange(c.createdAt.slice(0, 10), range)).length;
+  const newCustomers = live.filter((c) => inRange(localDateOf(c.createdAt), range)).length;
   const activeIds = new Set<string>();
   for (const t of txs) if (!t.deletedAt && t.type === 'income' && t.customerId && inRange(t.date, range)) activeIds.add(t.customerId);
   for (const p of projects) if (p.customerId && isProjectInProgress(p)) activeIds.add(p.customerId);
@@ -137,7 +137,7 @@ export function projectReport(projects: Project[], txs: Transaction[], range: Da
     total: live.length,
     inProgress: live.filter(isProjectInProgress).length,
     completed: live.filter((p) => p.status === 'completed').length,
-    completedInRange: live.filter((p) => p.status === 'completed' && p.completedAt && inRange(p.completedAt.slice(0, 10), range)).length,
+    completedInRange: live.filter((p) => p.status === 'completed' && p.completedAt && inRange(localDateOf(p.completedAt), range)).length,
     cancelled: live.filter((p) => p.status === 'cancelled').length,
     overdue: live.filter((p) => isProjectOverdue(p, today)).length,
     revenueByProject: [...revenueInRange.entries()]

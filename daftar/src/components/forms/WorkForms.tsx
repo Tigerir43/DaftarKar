@@ -100,7 +100,10 @@ export function ProjectForm({ req, close }: Props<'project'>) {
         </Field>
       </Grid>
       <MoreSection label="پیشرفت، بودجه، توضیحات و پیوست‌ها" defaultOpen={!!existing}>
-        <Field label="نحوه محاسبه پیشرفت">
+        <div>
+          <div className="mb-1.5 text-[0.8125rem] font-medium text-fg-muted" aria-hidden>
+            نحوه محاسبه پیشرفت
+          </div>
           <Segmented
             size="sm"
             label="نحوه محاسبه پیشرفت"
@@ -111,10 +114,10 @@ export function ProjectForm({ req, close }: Props<'project'>) {
               { value: 'manual', label: 'دستی' },
             ]}
           />
-        </Field>
+        </div>
         {v.progressMode === 'manual' && (
-          <Field label={`درصد پیشرفت: ${faDigits(v.progress)}٪`}>
-            <input type="range" min={0} max={100} step={5} value={v.progress} onChange={(e) => f.set('progress')(Number(e.target.value))} className="w-full accent-[var(--primary)]" aria-label="درصد پیشرفت" />
+          <Field label={`درصد پیشرفت: ${faDigits(v.progress)}٪`} htmlFor="project-progress-range">
+            <input id="project-progress-range" type="range" min={0} max={100} step={5} value={v.progress} onChange={(e) => f.set('progress')(Number(e.target.value))} className="w-full accent-[var(--primary)]" />
           </Field>
         )}
         <Field label="بودجه هزینه (برنامه‌ریزی‌شده)" hint="هزینه‌های ثبت‌شده برای پروژه با این بودجه مقایسه می‌شوند">

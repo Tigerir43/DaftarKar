@@ -14,6 +14,7 @@ function push(level: LogEntry['level'], message: string, err?: unknown) {
   entries.push({ at: new Date().toISOString(), level, message, detail });
   if (entries.length > MAX) entries.shift();
   if (import.meta.env?.MODE !== 'test') {
+    // eslint-disable-next-line no-console -- this module is the app's single console sink
     const fn = level === 'error' ? console.error : level === 'warn' ? console.warn : console.info;
     fn(`[دفتر کار] ${message}`, err ?? '');
   }

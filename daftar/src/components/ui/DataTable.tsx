@@ -85,7 +85,20 @@ export function DataTable<T>({ rows, columns, rowKey, mobileCard, onRowClick, in
               <tr
                 key={rowKey(r)}
                 onClick={onRowClick ? () => onRowClick(r) : undefined}
-                className={cn('border-b border-line/70 last:border-0', onRowClick && 'cursor-pointer hover:bg-surface-2/60', rowClassName?.(r))}
+                // keyboard access: focusable, Enter / Space open the row (ignored when a control inside has focus)
+                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onRowClick(r);
+                        }
+                      }
+                    : undefined
+                }
+                className={cn('border-b border-line/70 last:border-0', onRowClick && 'cursor-pointer hover:bg-surface-2/60 focus-visible:bg-surface-2', rowClassName?.(r))}
               >
                 {columns.map((c) => (
                   <td key={c.key} className={cn('px-4 py-3 align-middle', c.className)}>

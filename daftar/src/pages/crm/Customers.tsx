@@ -6,10 +6,10 @@ import { useData } from '@/store/data';
 import { openForm } from '@/store/ui';
 import { useToday } from '@/hooks/useToday';
 import { matchesQuery, phoneHref, whatsappHref } from '@/lib/text';
-import { formatJalaliShort, relativeDay } from '@/lib/dates';
+import { formatJalaliShort, localDateOf, relativeDay } from '@/lib/dates';
 import { faDigits } from '@/lib/digits';
 import { toCsv, downloadFile } from '@/lib/csv';
-import { nextFollowUp } from '@/domain/crm';
+import { nextFollowUpIndex } from '@/domain/crm';
 import type { Customer } from '@/db/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -39,11 +39,12 @@ export default function Customers() {
     for (const t of d.transactions) if (!t.deletedAt && t.type === 'income' && t.customerId) revenue.set(t.customerId, (revenue.get(t.customerId) ?? 0) + t.amount);
     const projects = new Map<string, number>();
     for (const p of d.projects) if (!p.deletedAt && p.customerId) projects.set(p.customerId, (projects.get(p.customerId) ?? 0) + 1);
+    const nextFu = nextFollowUpIndex(d.follow_ups).byCustomer;
     return d.customers
       .filter((c) => !c.deletedAt && (archived ? !!c.archivedAt : !c.archivedAt))
       .filter((c) => (!type || c.typeId === type) && (!source || c.sourceChannelId === source))
       .filter((c) => !q || matchesQuery(q, c.fullName, c.businessName, c.mobile, c.phone2, c.city, c.email, c.instagram, c.notes))
-      .map((c) => ({ ...c, revenue: revenue.get(c.id) ?? 0, projects: projects.get(c.id) ?? 0, nextFu: nextFollowUp(d.follow_ups, { customerId: c.id })?.dueDate ?? null }));
+      .map((c) => ({ ...c, revenue: revenue.get(c.id) ?? 0, projects: projects.get(c.id) ?? 0, nextFu: nextFu.get(c.id) ?? null }));
   }, [d, q, type, source, archived]);
   const archivedCount = d.customers.filter((c) => !c.deletedAt && c.archivedAt).length;
 
@@ -106,7 +107,7 @@ export default function Customers() {
         { header: 'نوع', value: (c) => cat.get(c.typeId ?? '') },
         { header: 'منبع', value: (c) => ch.get(c.sourceChannelId ?? '') },
         { header: 'درآمد کل', value: (c) => c.revenue },
-        { header: 'تاریخ ثبت', value: (c) => formatJalaliShort(c.createdAt.slice(0, 10)) },
+        { header: 'تاریخ ثبت', value: (c) => formatJalaliShort(localDateOf(c.createdAt)) },
         { header: 'آخرین تماس', value: (c) => (c.lastContactDate ? formatJalaliShort(c.lastContactDate) : '') },
         { header: 'یادداشت', value: (c) => c.notes },
       ]),

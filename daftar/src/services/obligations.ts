@@ -17,7 +17,9 @@ import {
   requireText,
 } from './base';
 import { createTransaction } from './finance';
-import { syncRelativeReminders } from './reminders';
+import { syncPlanReminder, syncRelativeReminders } from './reminders';
+
+export { syncPlanReminder };
 
 export interface ObligationInput {
   direction: Direction;
@@ -197,6 +199,7 @@ export async function updateInstallmentPlan(id: ID, input: InstallmentPlanInput)
       await d.installments.bulkAdd(buildInstallments({ id, ...data }, newId, now()));
     }
   });
+  await syncPlanReminder(id);
 }
 
 export async function updateInstallmentDueDate(installmentId: ID, dueDate: string) {
@@ -206,15 +209,6 @@ export async function updateInstallmentDueDate(installmentId: ID, dueDate: strin
   assert(inst, 'قسط پیدا نشد.');
   await d.installments.update(installmentId, { dueDate: date, updatedAt: now() });
   await syncPlanReminder(inst.planId);
-}
-
-/** Moves the plan's relative reminder to the next unpaid installment (e.g. after a payment). */
-export async function syncPlanReminder(planId: ID) {
-  const d = db();
-  const insts = (await d.installments.where('planId').equals(planId).toArray()).sort((a, b) => a.seq - b.seq);
-  const paid = paidByInstallment(await d.transactions.where('installmentId').anyOf(insts.map((i) => i.id)).toArray());
-  const next = insts.find((i) => (paid.get(i.id) ?? 0) < i.amount);
-  if (next) await syncRelativeReminders('installment_plan', planId, next.dueDate);
 }
 
 export async function setPlanCancelled(id: ID, cancelled: boolean) {

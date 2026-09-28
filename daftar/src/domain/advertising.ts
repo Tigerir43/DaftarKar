@@ -1,5 +1,5 @@
 import type { AdChannel, AppSettings, Campaign, Customer, Lead, Transaction } from '@/db/types';
-import { inRange, type DateRange } from '@/lib/dates';
+import { inRange, localDateOf, type DateRange } from '@/lib/dates';
 
 /** Advertising spend = expenses linked to a campaign, plus expenses in the configured advertising category. */
 export function isAdExpense(t: Transaction, settings: Pick<AppSettings, 'advertisingCategoryId'>): boolean {
@@ -40,7 +40,7 @@ function finish(spend: number, leads: number, customers: number, revenue: number
   };
 }
 
-const dateOf = (iso: string) => iso.slice(0, 10);
+const dateOf = localDateOf;
 
 export function campaignMetrics(
   campaign: Campaign,

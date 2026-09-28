@@ -6,7 +6,8 @@ import { useData, useSettings } from '@/store/data';
 import { openForm } from '@/store/ui';
 import { useToday } from '@/hooks/useToday';
 import { faDigits } from '@/lib/digits';
-import { followUpBucket, isFollowUpActive, sortFollowUps, type FollowUpBucket } from '@/domain/crm';
+import { followUpBucket, sortFollowUps, type FollowUpBucket } from '@/domain/crm';
+import { useLiveFollowUps } from '@/hooks/useDerived';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/States';
@@ -21,7 +22,8 @@ export default function FollowUps() {
   const today = useToday();
   const settings = useSettings();
   const d = useData(useShallow((s) => ({ follow_ups: s.follow_ups, customers: s.customers, leads: s.leads })));
-  const active = useMemo(() => sortFollowUps(d.follow_ups.filter(isFollowUpActive)), [d.follow_ups]);
+  const live = useLiveFollowUps();
+  const active = useMemo(() => sortFollowUps(live), [live]);
   const buckets = useMemo(() => {
     const b: Record<FollowUpBucket, typeof active> = { overdue: [], today: [], tomorrow: [], this_week: [], upcoming: [] };
     for (const f of active) b[followUpBucket(f, today)].push(f);

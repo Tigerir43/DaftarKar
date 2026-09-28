@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AlertCircle } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -28,7 +28,12 @@ export function useFormState<T extends object>(initial: T | (() => T)) {
 export function useSubmit() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // synchronous guard: state updates are async, so a double Enter / double click in the same tick
+  // would otherwise save the record twice
+  const inFlight = useRef(false);
   async function run(action: () => Promise<void>, success?: string) {
+    if (inFlight.current) return false;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -39,6 +44,7 @@ export function useSubmit() {
       setError(toUserMessage(e));
       return false;
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }

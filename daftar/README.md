@@ -53,6 +53,28 @@ npm run test:e2e     # Playwright end-to-end, desktop and mobile (builds & serve
 In the Claude Code cloud environment Playwright uses the pre‑installed Chromium automatically; elsewhere run
 `npx playwright install chromium` once.
 
+## Windows desktop app
+
+The same app is packaged as a native Windows program with [Tauri 2](https://tauri.app) (`src-tauri/`):
+`daftar.exe` in a WebView2 window titled «دفتر کار», installed per user by an NSIS installer with desktop and
+Start‑menu shortcuts and an uninstall entry. No browser is involved.
+
+```bash
+npm run desktop:build   # on Windows, with Rust + the Tauri prerequisites installed
+# → src-tauri/target/release/bundle/nsis/دفتر کار_1.0.0_x64-setup.exe
+```
+
+The GitHub Actions workflow (`.github/workflows/daftar.yml`) builds the installer on `windows-latest`, installs it
+silently, checks the shortcuts and uninstall entry, runs the packaged‑app tests (`desktop-e2e/`: launch, data kept
+after closing/reopening and after re‑installing, backup export + wipe + restore) and uploads
+`Daftar Setup <version>.exe` with its SHA256 checksum as the `daftar-windows-installer` artifact.
+
+* **Data** lives in WebView2's IndexedDB inside the user profile:
+  `%LOCALAPPDATA%\ir.daftar.desktop\EBWebView\` — never in the install folder, so updates and re‑installs keep it.
+  Uninstalling keeps it too unless "delete app data" is ticked in the uninstaller.
+* **Backups** are saved with the native Windows «Save as» dialog; restore uses the normal file picker.
+* A second launch focuses the already‑open window (one window per database).
+
 ## Architecture
 
 | Layer | Location | Notes |

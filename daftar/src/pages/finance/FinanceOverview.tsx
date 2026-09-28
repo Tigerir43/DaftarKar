@@ -5,12 +5,12 @@ import { useShallow } from 'zustand/react/shallow';
 import { useData, alive } from '@/store/data';
 import { openForm } from '@/store/ui';
 import { useToday } from '@/hooks/useToday';
-import { useBalances, usePaidMaps } from '@/hooks/useDerived';
+import { useBalances, useObligationTotals, usePaidMaps } from '@/hooks/useDerived';
 import { addDays, eachJalaliMonth, formatJalaliMonth, isoToJalali, monthRangeOf, relativeDay } from '@/lib/dates';
 import { faDigits } from '@/lib/digits';
 import { categoryBreakdown, periodSummary } from '@/domain/finance';
 import { monthlySeries } from '@/domain/reports';
-import { obligationSummary, planSummary } from '@/domain/obligations';
+import { planSummary } from '@/domain/obligations';
 import { ACCOUNT_TYPE } from '@/domain/labels';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { Money, StatCard } from '@/components/ui/Display';
@@ -24,8 +24,9 @@ export default function FinanceOverview() {
   const d = useData(useShallow((s) => ({ accounts: s.accounts, transactions: s.transactions, categories: s.categories, obligations: s.obligations, plans: s.installment_plans, installments: s.installments })));
   const balances = useBalances();
   const paid = usePaidMaps();
-  const month = monthRangeOf(today);
-  const cur = periodSummary(d.transactions, month);
+  const totals = useObligationTotals();
+  const month = useMemo(() => monthRangeOf(today), [today]);
+  const cur = useMemo(() => periodSummary(d.transactions, month), [d.transactions, month]);
   const total = d.accounts.reduce((s, a) => s + (balances.get(a.id) ?? 0), 0);
   const catMap = useMemo(() => new Map(d.categories.map((c) => [c.id, c])), [d.categories]);
   const accMap = useMemo(() => new Map(d.accounts.map((a) => [a.id, a.name])), [d.accounts]);
@@ -36,26 +37,15 @@ export default function FinanceOverview() {
   const expenseCats = useMemo(() => categoryBreakdown(d.transactions, 'expense', catMap, month), [d.transactions, catMap, month]);
   const recent = useMemo(() => alive(d.transactions).slice().sort((a, b) => (a.date === b.date ? (a.createdAt < b.createdAt ? 1 : -1) : a.date < b.date ? 1 : -1)).slice(0, 8), [d.transactions]);
   const obl = useMemo(() => {
-    let rec = 0;
-    let pay = 0;
-    let overdue = 0;
-    for (const o of alive(d.obligations)) {
-      const s = obligationSummary(o, paid.obligations.get(o.id) ?? 0, today);
-      if (o.direction === 'receivable') rec += s.remaining;
-      else pay += s.remaining;
-      if (s.status === 'overdue') overdue++;
-    }
     const upcoming: { planTitle: string; seq: number; date: string; amount: number; id: string; dir: string }[] = [];
     for (const p of alive(d.plans)) {
+      if (p.cancelledAt) continue;
       const s = planSummary(p, d.installments, paid.installments, today);
-      if (p.direction === 'receivable') rec += s.remainingAmount;
-      else pay += s.remainingAmount;
-      overdue += s.overdueCount;
-      for (const i of s.items) if (i.remaining > 0 && !p.cancelledAt && i.dueDate <= addDays(today, 30)) upcoming.push({ planTitle: p.title, seq: i.seq, date: i.dueDate, amount: i.remaining, id: i.id, dir: p.direction });
+      for (const i of s.items) if (i.remaining > 0 && i.dueDate <= addDays(today, 30)) upcoming.push({ planTitle: p.title, seq: i.seq, date: i.dueDate, amount: i.remaining, id: i.id, dir: p.direction });
     }
     upcoming.sort((a, b) => (a.date < b.date ? -1 : 1));
-    return { rec, pay, overdue, upcoming };
-  }, [d.obligations, d.plans, d.installments, paid, today]);
+    return { rec: totals.receivable, pay: totals.payable, overdue: totals.overdueCount, upcoming };
+  }, [d.plans, d.installments, paid, today, totals]);
 
   return (
     <div className="space-y-6">

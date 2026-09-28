@@ -30,7 +30,7 @@ import { getDb } from '@/db/db';
 import { globalSearch, SEARCH_GROUP_LABEL, type SearchGroup, type SearchResult } from '@/domain/search';
 import { ATTENTION_LABEL, type AttentionItem } from '@/domain/attention';
 import { isReminderActive, reminderTriggerAt } from '@/domain/reminders';
-import { useAttention } from '@/hooks/useDerived';
+import { useAttention, useReminderGuard } from '@/hooks/useDerived';
 import { registerNavigate, openEntity } from '@/app/navigate';
 import { markReminderNotified, completeReminder, snoozeReminder } from '@/services/reminders';
 import { Modal } from '@/components/ui/Modal';
@@ -322,18 +322,31 @@ export function NotificationsPanel() {
 // ============================================================ background behaviours
 
 /** Fires in-app toasts (and optional system notifications) when a reminder's time arrives. */
+/** Reminders older than this are marked as seen without a pop-up (they stay listed in the notification center). */
+const STALE_POPUP_MS = 12 * 60 * 60 * 1000;
+/** ids already announced in this session — prevents duplicate toasts before the DB write lands (StrictMode, fast intervals). */
+const announced = new Set<string>();
+
 export function ReminderWatcher() {
   const reminders = useData((s) => s.reminders);
   const settings = useSettings();
-  const ref = useRef(reminders);
-  ref.current = reminders;
+  const linkOpen = useReminderGuard();
+  const ref = useRef({ reminders, linkOpen });
+  ref.current = { reminders, linkOpen };
   useEffect(() => {
     function check() {
       const now = Date.now();
-      for (const r of ref.current) {
+      for (const r of ref.current.reminders) {
         if (!isReminderActive(r) || r.notifiedAt) continue;
-        if (reminderTriggerAt(r).getTime() > now) continue;
+        // reminders of completed / paid / deleted items never pop up
+        if (!ref.current.linkOpen(r)) continue;
+        const at = reminderTriggerAt(r).getTime();
+        // keyed by trigger time so a snoozed / rescheduled reminder announces again
+        const key = `${r.id}@${at}`;
+        if (at > now || announced.has(key)) continue;
+        announced.add(key);
         markReminderNotified(r.id).catch(() => undefined);
+        if (now - at > STALE_POPUP_MS) continue;
         toast(r.title, {
           description: r.notes || 'یادآوری',
           duration: 12000,

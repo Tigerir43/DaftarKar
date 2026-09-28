@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { toast } from 'sonner';
 import { FolderKanban, NotebookPen, Pin, PinOff, Plus, Trash2, User } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useData } from '@/store/data';
@@ -8,7 +7,7 @@ import { askConfirm, openForm } from '@/store/ui';
 import { cn } from '@/lib/cn';
 import { matchesQuery } from '@/lib/text';
 import { formatDateTime } from '@/lib/dates';
-import { toUserMessage } from '@/lib/errors';
+import { useBusyAction } from '@/hooks/useBusyAction';
 import { createNote, toggleNotePinned } from '@/services/content';
 import { softDelete } from '@/services/trash';
 import { Card } from '@/components/ui/Card';
@@ -25,6 +24,7 @@ export default function Notes() {
   const [cat, setCat] = useState('');
   const [tag, setTag] = useState('');
   const [quick, setQuick] = useState('');
+  const quickAction = useBusyAction();
   const catMap = useMemo(() => new Map(d.categories.map((c) => [c.id, c.name])), [d.categories]);
   const custMap = useMemo(() => new Map(d.customers.map((c) => [c.id, c.fullName])), [d.customers]);
   const projMap = useMemo(() => new Map(d.projects.map((p) => [p.id, p.name])), [d.projects]);
@@ -45,17 +45,15 @@ export default function Notes() {
             e.preventDefault();
             if (!quick.trim()) return;
             const [first, ...rest] = quick.trim().split('\n');
-            createNote({ title: rest.length ? first : '', content: rest.length ? rest.join('\n') : first })
-              .then(() => {
-                setQuick('');
-                toast.success('یادداشت ذخیره شد');
-              })
-              .catch((err) => toast.error(toUserMessage(err)));
+            quickAction.run(async () => {
+              await createNote({ title: rest.length ? first : '', content: rest.length ? rest.join('\n') : first });
+              setQuick('');
+            }, 'یادداشت ذخیره شد');
           }}
         >
           <Textarea value={quick} onChange={(e) => setQuick(e.target.value)} placeholder="یادداشت سریع… (خط اول = عنوان)" rows={2} aria-label="یادداشت سریع" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) (e.currentTarget.form as HTMLFormElement).requestSubmit(); }} />
           <div className="mt-2 flex justify-end">
-            <Button type="submit" size="sm" variant="primary" disabled={!quick.trim()}>
+            <Button type="submit" size="sm" variant="primary" disabled={!quick.trim()} loading={quickAction.busy}>
               ذخیره
             </Button>
           </div>

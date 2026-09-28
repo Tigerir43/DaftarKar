@@ -1,5 +1,6 @@
 import type { ID, Priority, Reminder, ReminderEntityType, ReminderRepeat } from '@/db/types';
 import { nextRepeatDate, relativeReminderDate } from '@/domain/reminders';
+import { paidByInstallment } from '@/domain/obligations';
 import { todayISO } from '@/lib/dates';
 import { assert, clampInt, db, newId, now, optText, optTime, requireDate, requireText } from './base';
 
@@ -120,6 +121,38 @@ export async function setEntityReminder(
     await d.reminders.update(existing.id, { title, date, offsetDays, priority, snoozedUntil: null, notifiedAt: null, updatedAt: now() });
   } else {
     await createReminder({ title, entityType, entityId, date, offsetDays, priority });
+  }
+}
+
+/**
+ * Moves an installment plan's relative reminder to its next unpaid installment.
+ * Called after any change to payments or the schedule (new/edited/deleted/restored payment, date change).
+ * When nothing is left to pay the reminder simply stops showing (see domain/links.ts).
+ */
+async function nextUnpaidInstallment(planId: ID) {
+  const d = db();
+  const insts = (await d.installments.where('planId').equals(planId).toArray()).sort((a, b) => a.seq - b.seq);
+  const paid = paidByInstallment(await d.transactions.where('installmentId').anyOf(insts.map((i) => i.id)).toArray());
+  return insts.find((i) => (paid.get(i.id) ?? 0) < i.amount) ?? null;
+}
+
+/** Sets (or clears) the plan's "N days before the next unpaid installment" reminder from the plan form. */
+export async function setPlanReminder(planId: ID, title: string, offsetDays: number | null) {
+  const next = await nextUnpaidInstallment(planId);
+  await setEntityReminder('installment_plan', planId, title, next?.dueDate ?? null, next ? offsetDays : null, 'high');
+}
+
+export async function syncPlanReminder(planId: ID) {
+  const d = db();
+  const next = await nextUnpaidInstallment(planId);
+  if (!next) return;
+  const list = await d.reminders.where('[entityType+entityId]').equals(['installment_plan', planId]).toArray();
+  for (const r of list) {
+    if (r.offsetDays == null || r.deletedAt || r.status === 'dismissed') continue;
+    const date = relativeReminderDate(next.dueDate, r.offsetDays);
+    if (r.date === date) continue; // same installment — keep its state (e.g. already acknowledged)
+    // a new installment is next: re-arm the reminder even if the previous one was marked done
+    await d.reminders.update(r.id, { date, status: 'active', completedAt: null, snoozedUntil: null, notifiedAt: null, updatedAt: now() });
   }
 }
 

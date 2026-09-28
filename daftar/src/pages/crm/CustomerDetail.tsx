@@ -27,7 +27,7 @@ import { askConfirm, openForm } from '@/store/ui';
 import { useToday } from '@/hooks/useToday';
 import { usePaidMaps } from '@/hooks/useDerived';
 import { faDigits } from '@/lib/digits';
-import { formatJalali, relativeDay } from '@/lib/dates';
+import { formatJalali, localDateOf, relativeDay } from '@/lib/dates';
 import { instagramHref, phoneHref, safeHref, whatsappHref } from '@/lib/text';
 import { customerFinance, isFollowUpActive, sortFollowUps } from '@/domain/crm';
 import { obligationSummary, planSummary } from '@/domain/obligations';
@@ -156,7 +156,7 @@ export default function CustomerDetail() {
               )}
             </div>
             <div className="mt-2 text-xs text-fg-subtle">
-              ثبت: {formatJalali(c.createdAt.slice(0, 10))} · آخرین تماس: {c.lastContactDate ? relativeDay(c.lastContactDate, today) : '—'}
+              ثبت: {formatJalali(localDateOf(c.createdAt))} · آخرین تماس: {c.lastContactDate ? relativeDay(c.lastContactDate, today) : '—'}
               {activeFu[0] && <> · پیگیری بعدی: {relativeDay(activeFu[0].dueDate, today)}</>}
             </div>
           </div>

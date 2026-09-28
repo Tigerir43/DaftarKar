@@ -12,6 +12,7 @@ import type { Reminder } from '@/db/types';
 import { completeReminder, deleteReminder, dismissReminder, reactivateReminder, snoozeReminder } from '@/services/reminders';
 import { updateSettings } from '@/services/settings';
 import { openEntity } from '@/app/navigate';
+import { useReminderGuard } from '@/hooks/useDerived';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge, PriorityBadge } from '@/components/ui/Badge';
@@ -31,7 +32,9 @@ export default function Reminders() {
   const settings = useSettings();
   const reminders = useData((s) => s.reminders);
   const [tab, setTab] = useState<'active' | 'done'>('active');
-  const active = useMemo(() => reminders.filter(isReminderActive).sort((a, b) => reminderTriggerAt(a).getTime() - reminderTriggerAt(b).getTime()), [reminders]);
+  const linkOpen = useReminderGuard();
+  // reminders of completed / paid / deleted items are hidden (they come back if the item is reopened or restored)
+  const active = useMemo(() => reminders.filter((r) => isReminderActive(r) && linkOpen(r)).sort((a, b) => reminderTriggerAt(a).getTime() - reminderTriggerAt(b).getTime()), [reminders, linkOpen]);
   const done = useMemo(() => reminders.filter((r) => !r.deletedAt && r.status !== 'active').sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)), [reminders]);
   const grouped = useMemo(() => {
     const g: Record<ReminderBucket, Reminder[]> = { overdue: [], today: [], tomorrow: [], upcoming: [] };
