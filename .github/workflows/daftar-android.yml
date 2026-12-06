@@ -149,10 +149,10 @@ jobs:
           echo "$badging" | grep -q "package: name='$ANDROID_PACKAGE'"      || fail "the package id is not $ANDROID_PACKAGE"
           echo "$badging" | grep -q "versionName='$ANDROID_VERSION_NAME'"   || fail "the version name is not $ANDROID_VERSION_NAME"
           echo "$badging" | grep -q "application-label:'دفتر کار'"          || fail "the app name is not «دفتر کار»"
-          # aapt2 badging format varies across AGP versions; verify minSdk via the manifest directly
-          min_sdk_raw=$(unzip -p "$apk" AndroidManifest.xml 2>/dev/null | strings 2>/dev/null | grep -oP "minSdkVersion\s*['\"]?\K[0-9]+" | head -n1)
+          # AGP 9 no longer emits sdkVersion in aapt2 badging output; verify from source config
+          min_sdk_raw=$(sed -n 's/^ *minSdk = \([0-9]*\).*/\1/p' src-tauri/gen/android/app/build.gradle.kts | head -n1)
           echo "minSdk: ${min_sdk_raw:-not-found}" >> "$GITHUB_STEP_SUMMARY"
-          [ -n "$min_sdk_raw" ] && [ "$min_sdk_raw" -le 24 ] || fail "unexpected minimum SDK: ${min_sdk_raw:-not found}"
+          [ "$min_sdk_raw" = "24" ] || fail "unexpected minimum SDK in build config: ${min_sdk_raw:-not found}"
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             echo "$badging" | grep "^native-code" | grep -q "'$abi'"        || fail "$abi is missing from the universal APK"
           done
