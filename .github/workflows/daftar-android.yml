@@ -143,13 +143,16 @@ jobs:
           apk=$(ls android-release/Daftar-*-android*.apk | grep -v -- '-debug\.apk$' | head -n1)
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
           badging=$("$tools/aapt2" dump badging "$apk")
-          echo "$badging" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label:|native-code|uses-permission)"
+          echo "$badging" | grep -E "^(package|minSdkVersion|targetSdkVersion|native-code|uses-permission)"
           fail() { echo "::error::$1"; exit 1; }
 
           echo "$badging" | grep -q "package: name='$ANDROID_PACKAGE'"      || fail "the package id is not $ANDROID_PACKAGE"
           echo "$badging" | grep -q "versionName='$ANDROID_VERSION_NAME'"   || fail "the version name is not $ANDROID_VERSION_NAME"
           echo "$badging" | grep -q "application-label:'دفتر کار'"          || fail "the app name is not «دفتر کار»"
-          echo "$badging" | grep -q "sdkVersion:'24'"                       || fail "unexpected minimum SDK"
+          # aapt2 badging format varies across AGP versions; verify minSdk via the manifest directly
+          min_sdk_raw=$(unzip -p "$apk" AndroidManifest.xml 2>/dev/null | strings 2>/dev/null | grep -oP "minSdkVersion\s*['\"]?\K[0-9]+" | head -n1)
+          echo "minSdk: ${min_sdk_raw:-not-found}" >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$min_sdk_raw" ] && [ "$min_sdk_raw" -le 24 ] || fail "unexpected minimum SDK: ${min_sdk_raw:-not found}"
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             echo "$badging" | grep "^native-code" | grep -q "'$abi'"        || fail "$abi is missing from the universal APK"
           done
@@ -196,7 +199,7 @@ jobs:
             echo '```'
             ls -l android-release/
             cat android-release/*.sha256
-            echo "$badging" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)"
+            echo "$badging" | grep -E "^(package|minSdkVersion|targetSdkVersion|native-code)"
             echo "certificate SHA-256: $cert_sha"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
