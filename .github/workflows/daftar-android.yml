@@ -31,7 +31,7 @@ env:
 jobs:
   build:
     name: Checks · browser E2E · Rust tests · APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 120
     outputs:
       signing: ${{ steps.verify.outputs.signing }}
@@ -214,7 +214,7 @@ jobs:
   device:
     name: Install and run on an Android emulator
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
