@@ -13,7 +13,10 @@
       // apply the last theme before first paint to avoid a flash
       try {
         var t = localStorage.getItem('daftar.theme');
-        if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+        var dark = t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+        // Android app: colour the system bars like the page straight away (no-op everywhere else)
+        if (window.DaftarAndroid) window.DaftarAndroid.setDarkTheme(dark);
       } catch (e) {}
     </script>
   </head>

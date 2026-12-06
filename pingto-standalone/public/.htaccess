@@ -1,2 +1,0 @@
-# Only /public/uploads is served directly (see root .htaccess).
-Options -Indexes

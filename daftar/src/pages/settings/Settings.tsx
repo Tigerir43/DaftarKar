@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
-import { Bell, Database, FlaskConical, Monitor, Moon, Palette, RotateCcw, Settings as SettingsIcon, Sun, Trash2, TriangleAlert } from 'lucide-react';
+import { Bell, Database, FlaskConical, Info, Monitor, Moon, Palette, RotateCcw, Settings as SettingsIcon, ShieldCheck, Sun, Trash2, TriangleAlert } from 'lucide-react';
 import { useData, useSettings } from '@/store/data';
 import { askConfirm } from '@/store/ui';
 import { getAppMode } from '@/db/db';
@@ -12,6 +13,8 @@ import { logger } from '@/lib/logger';
 import { updateSettings } from '@/services/settings';
 import { wipeAllData } from '@/services/backup';
 import { switchMode } from '@/app/mode';
+import { useSystemNotifications } from '@/hooks/useSystemNotifications';
+import { useAppVersion } from '@/hooks/useAppVersion';
 import { resetDemo } from '@/app/boot';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -42,7 +45,31 @@ export default function Settings() {
           { value: 'data', label: 'داده‌ها', content: <DataSettings /> },
         ]}
       />
+      <AboutLinks />
     </div>
+  );
+}
+
+/** Below every tab: the installed version and the way to «درباره ما» and the privacy policy. */
+function AboutLinks() {
+  const version = useAppVersion();
+  const link = 'inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-fg-muted hover:bg-surface-2 hover:text-fg';
+  return (
+    <nav aria-label="درباره برنامه" className="mt-8 flex flex-col items-center gap-1 border-t border-line pt-4">
+      <div className="flex flex-wrap justify-center gap-1">
+        <Link to="/about" className={link}>
+          <Info className="size-4" aria-hidden />
+          درباره دفتر کار
+        </Link>
+        <Link to="/privacy" className={link}>
+          <ShieldCheck className="size-4" aria-hidden />
+          سیاست حریم خصوصی
+        </Link>
+      </div>
+      <p className="text-center text-xs text-fg-subtle">
+        دفتر کار{version && <> · نسخه <span className="num" dir="ltr">{faDigits(version)}</span></>}
+      </p>
+    </nav>
   );
 }
 
@@ -136,6 +163,7 @@ function Appearance() {
 
 function ReminderSettings() {
   const s = useSettings();
+  const notif = useSystemNotifications();
   const [r, setR] = useState<ReminderDefaults>(s.reminders);
   useEffect(() => setR(s.reminders), [s.reminders]);
   const fields: { key: keyof ReminderDefaults; label: string; hint: string }[] = [
@@ -176,14 +204,16 @@ function ReminderSettings() {
           <Switch
             checked={s.systemNotifications}
             onChange={async (v) => {
-              if (v && typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
-                const p = await Notification.requestPermission();
-                if (p !== 'granted') return toast.error('مرورگر اجازه نمایش اعلان را نداد.');
-              }
-              save({ systemNotifications: v });
+              // switching on asks for the permission first and only saves the setting when it is granted
+              if (v) await notif.enable();
+              else save({ systemNotifications: false });
             }}
-            label="نمایش اعلان مرورگر برای یادآوری‌ها"
-            description="وقتی برنامه (یا تب آن) باز است، یادآوری‌ها علاوه بر اعلان داخل برنامه به صورت اعلان سیستمی هم نمایش داده می‌شوند."
+            label={notif.background ? 'اعلان روی گوشی برای سررسیدها و یادآوری‌ها' : 'نمایش اعلان مرورگر برای یادآوری‌ها'}
+            description={
+              notif.background
+                ? 'سررسید مطالبات و بدهی‌ها، اقساط، پیگیری مشتریان، موعد پروژه‌ها و تسک‌ها و یادآوری‌ها حتی وقتی برنامه بسته است اعلام می‌شوند. زمان اعلان ممکن است چند دقیقه با ساعت تعیین‌شده فاصله داشته باشد.'
+                : 'وقتی برنامه (یا تب آن) باز است، یادآوری‌ها علاوه بر اعلان داخل برنامه به صورت اعلان سیستمی هم نمایش داده می‌شوند.'
+            }
           />
         </CardBody>
       </Card>
@@ -283,7 +313,6 @@ function DataSettings() {
           </Button>
         </CardBody>
       </Card>
-      <p className="text-center text-xs text-fg-subtle">دفتر کار · نسخه {faDigits('1.0.0')}</p>
     </div>
   );
 }

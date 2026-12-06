@@ -5,12 +5,15 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Select, type Option } from '@/components/ui/Field';
 import { useAlive, useData } from '@/store/data';
-import { useUI } from '@/store/ui';
+import { askConfirm, useUI } from '@/store/ui';
 import { toUserMessage } from '@/lib/errors';
 import type { CategoryKind, Priority } from '@/db/types';
 import { PRIORITY, options } from '@/domain/labels';
 import type { ComboOption } from '@/components/ui/Combobox';
 import { faDigits } from '@/lib/digits';
+
+/** Bumped by every field edit, so a form can tell whether anything changed since the user first touched it. */
+let editCounter = 0;
 
 export function useFormState<T extends object>(initial: T | (() => T)) {
   const [values, setValues] = useState<T>(initial);
@@ -18,6 +21,7 @@ export function useFormState<T extends object>(initial: T | (() => T)) {
   const set =
     <K extends keyof T>(key: K) =>
     (value: T[K]) => {
+      editCounter++;
       setValues((v) => ({ ...v, [key]: value }));
       setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
     };
@@ -77,14 +81,31 @@ export function FormModal({
   onClose: () => void;
 }) {
   const formId = useMemo(() => `f${Math.random().toString(36).slice(2)}`, []);
+  // edit count when the user first touched the form: values a form fills in by itself while opening do not count
+  const baseline = useRef<number | null>(null);
+  const touch = () => {
+    baseline.current ??= editCounter;
+  };
   function handle(e: FormEvent) {
     e.preventDefault();
     if (!busy) onSubmit();
   }
+  /** Esc, a tap outside, the × button and the Android back button: never drop typed data without asking. */
+  function dismiss() {
+    if (busy) return;
+    if (baseline.current == null || baseline.current === editCounter) return onClose();
+    askConfirm({
+      title: 'تغییرات ذخیره نشده',
+      message: 'اطلاعاتی که در این فرم وارد کرده‌اید هنوز ذخیره نشده است. فرم بدون ذخیره بسته شود؟',
+      confirmLabel: 'بستن بدون ذخیره',
+      tone: 'danger',
+      onConfirm: onClose,
+    });
+  }
   return (
     <Modal
       open
-      onOpenChange={(o) => !o && onClose()}
+      onOpenChange={(o) => !o && dismiss()}
       title={title}
       description={description}
       icon={icon}
@@ -104,6 +125,10 @@ export function FormModal({
       <form
         id={formId}
         onSubmit={handle}
+        onPointerDownCapture={touch}
+        onKeyDownCapture={touch}
+        // capture runs before the field's own handler, so the first edit (typing, paste, autofill) is counted too
+        onChangeCapture={touch}
         noValidate
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handle(e);

@@ -13,9 +13,14 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "lint": "eslint .",
+    "tauri": "tauri",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
-    "test:desktop": "playwright test -c desktop-e2e/playwright.desktop.config.ts"
+    "test:desktop": "playwright test -c desktop-e2e/playwright.desktop.config.ts",
+    "android:dev": "tauri android dev",
+    "android:build": "tauri android build --apk",
+    "android:collect": "node scripts/collect-android-release.mjs",
+    "test:android": "playwright test -c android-e2e/playwright.android.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.0",
@@ -26,6 +31,7 @@
     "@radix-ui/react-tabs": "^1.1.21",
     "@radix-ui/react-tooltip": "^1.2.16",
     "@tauri-apps/api": "^2.12.0",
+    "@tauri-apps/plugin-notification": "^2.5.1",
     "clsx": "^2.1.1",
     "dexie": "^4.4.6",
     "lucide-react": "^1.48.0",

@@ -51,6 +51,8 @@ export const ROUTES = [
   '/reports/marketing',
   '/reports/growth',
   '/settings',
+  '/about',
+  '/privacy',
 ];
 
 /** The persian-digit money text rendered for a number, e.g. 1500000 → "۱٬۵۰۰٬۰۰۰". */

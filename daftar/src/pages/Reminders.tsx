@@ -10,9 +10,9 @@ import { REMINDER_ENTITY, REMINDER_REPEAT } from '@/domain/labels';
 import { isReminderActive, reminderBucket, reminderDay, reminderTriggerAt, type ReminderBucket } from '@/domain/reminders';
 import type { Reminder } from '@/db/types';
 import { completeReminder, deleteReminder, dismissReminder, reactivateReminder, snoozeReminder } from '@/services/reminders';
-import { updateSettings } from '@/services/settings';
 import { openEntity } from '@/app/navigate';
 import { useReminderGuard } from '@/hooks/useDerived';
+import { useSystemNotifications } from '@/hooks/useSystemNotifications';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge, PriorityBadge } from '@/components/ui/Badge';
@@ -41,16 +41,7 @@ export default function Reminders() {
     for (const r of active) g[reminderBucket(r, today)].push(r);
     return g;
   }, [active, today]);
-  const permission = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
-
-  async function enableSystem() {
-    if (typeof Notification === 'undefined') return toast.error('مرورگر شما از اعلان سیستمی پشتیبانی نمی‌کند.');
-    const p = await Notification.requestPermission();
-    if (p === 'granted') {
-      await updateSettings({ systemNotifications: true });
-      toast.success('اعلان‌های سیستمی فعال شد');
-    } else toast.error('اجازه نمایش اعلان داده نشد.');
-  }
+  const { permission, enable: enableSystem, background } = useSystemNotifications();
 
   return (
     <div>
@@ -67,9 +58,13 @@ export default function Reminders() {
       {!(settings.systemNotifications && permission === 'granted') && permission !== 'unsupported' && (
         <Card className="mb-4 flex flex-wrap items-center gap-3 p-4">
           <BellRing className="size-5 text-warning" />
-          <p className="flex-1 text-sm text-fg-muted">وقتی برنامه باز است، یادآوری‌ها به‌صورت اعلان داخل برنامه نمایش داده می‌شوند. می‌توانید اعلان سیستمی مرورگر را هم فعال کنید.</p>
-          <Button size="sm" variant="soft" onClick={enableSystem} disabled={permission === 'denied'}>
-            {permission === 'denied' ? 'اعلان در مرورگر مسدود است' : 'فعال‌سازی اعلان سیستمی'}
+          <p className="flex-1 basis-56 text-sm text-fg-muted">
+            {background
+              ? 'با فعال‌سازی اعلان‌ها، سررسیدها، اقساط، پیگیری‌ها و یادآوری‌ها حتی وقتی برنامه بسته است روی گوشی اعلام می‌شوند.'
+              : 'وقتی برنامه باز است، یادآوری‌ها به‌صورت اعلان داخل برنامه نمایش داده می‌شوند. می‌توانید اعلان سیستمی مرورگر را هم فعال کنید.'}
+          </p>
+          <Button size="sm" variant="soft" onClick={enableSystem} disabled={!background && permission === 'denied'}>
+            {!background && permission === 'denied' ? 'اعلان در مرورگر مسدود است' : 'فعال‌سازی اعلان سیستمی'}
           </Button>
         </Card>
       )}

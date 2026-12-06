@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+dist/
+dev-dist/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.vite/
+.smoke*.mjs
+
+# Build outputs
+/out
+/desktop-e2e/results
+/android-e2e/results
+/android-release
+/android-release-fixed
+
+# Android signing — NEVER publish these
+*.jks
+*.keystore
+keystore.properties
+
+# Tauri / Rust
+src-tauri/target/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Gradle
+.gradle/
+/local.properties
+
+# Test artifacts
+daftar/src-tauri/gen/android/.kotlin/errors/*.log

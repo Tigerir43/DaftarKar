@@ -5,6 +5,7 @@ import { useData } from '@/store/data';
 import { askConfirm } from '@/store/ui';
 import { exportBackupJson, importBackup, listSnapshots, parseBackupText, restoreSnapshot, type ValidationResult } from '@/services/backup';
 import { downloadFile, toCsv } from '@/lib/csv';
+import { BACKUP_FILE_ACCEPT } from '@/platform/files';
 import { formatDateTime, formatJalaliShort, localDateOf, todayISO } from '@/lib/dates';
 import { faDigits, formatNumber } from '@/lib/digits';
 import { toUserMessage } from '@/lib/errors';
@@ -88,7 +89,7 @@ export function BackupSettings() {
             <input
               ref={fileRef}
               type="file"
-              accept="application/json,.json"
+              accept={BACKUP_FILE_ACCEPT}
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];

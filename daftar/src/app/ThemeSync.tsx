@@ -3,6 +3,7 @@ import { useSettings } from '@/store/data';
 import { setDigitStyle } from '@/lib/digits';
 import { setCurrencyLabel } from '@/lib/money';
 import { setDateStyle } from '@/lib/dates';
+import { syncSystemBars } from '@/platform/lifecycle';
 
 /** Applies appearance settings (theme, density, font scale) and number formatting preferences. */
 export function applyFormatting(settings: { digitStyle: 'fa' | 'en'; currencyLabel: string; dateFormat: 'long' | 'short' }) {
@@ -24,6 +25,7 @@ export function ThemeSync() {
       root.classList.toggle('dark', dark);
       root.dataset.theme = dark ? 'dark' : 'light';
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b1020' : '#f5f6fa');
+      syncSystemBars(dark);
       try {
         localStorage.setItem('daftar.theme', dark ? 'dark' : 'light');
       } catch {

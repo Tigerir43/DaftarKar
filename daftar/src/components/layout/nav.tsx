@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChartColumn,
   FolderKanban,
+  Info,
   LayoutDashboard,
   Lightbulb,
   Megaphone,
@@ -65,6 +66,7 @@ export const NAV_GROUPS: { title: string | null; items: NavItem[] }[] = [
     items: [
       { to: '/reports', label: 'گزارش‌ها', icon: ChartColumn },
       { to: '/settings', label: 'تنظیمات', icon: Settings },
+      { to: '/about', label: 'درباره ما', icon: Info },
     ],
   },
 ];

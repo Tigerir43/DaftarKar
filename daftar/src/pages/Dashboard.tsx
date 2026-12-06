@@ -56,6 +56,7 @@ import { Badge, PriorityBadge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/States';
 import { Money, StatCard } from '@/components/ui/Display';
 import { FollowUpCard, ProjectCard, TaskRow } from '@/components/domain/Rows';
+import { NotificationPrompt } from '@/components/domain/NotificationPrompt';
 
 const QUICK_ACTIONS = [
   { label: 'ثبت درآمد', icon: TrendingUp, tone: 'text-success-ink bg-success-soft', open: () => openForm({ type: 'transaction', txType: 'income' }) },
@@ -187,6 +188,8 @@ export default function Dashboard() {
           </Button>
         </div>
       </div>
+
+      <NotificationPrompt />
 
       {/* quick actions */}
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -451,8 +454,12 @@ function AttentionRow({ item }: { item: AttentionItem }) {
           <div className="num mt-0.5 truncate text-xs text-fg-subtle">
             {ATTENTION_LABEL[item.category]} · {item.subtitle}
           </div>
+          {/* phones: the reason sits under the text so the title keeps the full width */}
+          <Badge tone={s.badge} className="num mt-1.5 sm:hidden">
+            {item.reason}
+          </Badge>
         </div>
-        <Badge tone={s.badge} className="num">
+        <Badge tone={s.badge} className="num max-sm:hidden">
           {item.reason}
         </Badge>
       </button>

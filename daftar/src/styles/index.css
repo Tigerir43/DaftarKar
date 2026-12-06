@@ -177,6 +177,63 @@ body {
   scrollbar-color: var(--border-strong) transparent;
 }
 
+/* ---- touch devices (phones, tablets) ---- */
+html {
+  /* no grey flash on tap; the app draws its own pressed states */
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  /* the page must not rubber-band or reload-on-pull behind a bottom sheet */
+  overscroll-behavior-y: none;
+}
+@media (pointer: coarse) {
+  html {
+    font-size: 16px;
+  }
+  html[data-font='sm'] {
+    font-size: 15px;
+  }
+  html[data-font='lg'] {
+    font-size: 17.5px;
+  }
+  html[data-density='compact'] {
+    font-size: 14.5px;
+  }
+  html[data-density='compact'][data-font='lg'] {
+    font-size: 16px;
+  }
+  /* keyboard-shortcut hints mean nothing without a keyboard */
+  kbd {
+    display: none;
+  }
+  /* 16px inputs: mobile browsers zoom the page when a smaller field takes focus */
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+}
+/*
+ * Small controls keep their size but answer to a 44px touch area. In the base layer so that any
+ * positioning utility on a button (fixed, absolute, sticky) still wins.
+ */
+@layer base {
+  @media (pointer: coarse) {
+    button:not([role='tab']),
+    [role='menuitem'] {
+      position: relative;
+      touch-action: manipulation;
+    }
+    button:not([role='tab'])::after,
+    [role='menuitem']::after {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - 44px) / 2));
+      inset-inline: min(0px, calc((100% - 44px) / 2));
+    }
+  }
+}
+
 input[type='time']::-webkit-calendar-picker-indicator {
   opacity: 0.6;
 }

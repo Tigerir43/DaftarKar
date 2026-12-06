@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
+#[cfg(desktop)]
 use tauri::Manager;
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FilePath};
 
 /// Keeps only the final path component so a file name coming from the page can never point elsewhere.
 fn safe_file_name(name: &str) -> String {
@@ -18,8 +19,28 @@ fn safe_file_name(name: &str) -> String {
     }
 }
 
-/// Saves text produced by the app (JSON backups, CSV exports) through the native "Save as" dialog.
-/// Returns false when the user cancels.
+/// Writes to the place the user picked in the "Save as" dialog.
+#[cfg(desktop)]
+fn write_picked<R: tauri::Runtime>(_app: &tauri::AppHandle<R>, target: FilePath, contents: &str) -> Result<(), String> {
+    let path = target.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(path, contents).map_err(|e| e.to_string())
+}
+
+/// Android's document picker hands back a `content://` URI, not a path: it is opened through the system
+/// (Storage Access Framework), so the app needs no storage permission at all.
+#[cfg(target_os = "android")]
+fn write_picked<R: tauri::Runtime>(app: &tauri::AppHandle<R>, target: FilePath, contents: &str) -> Result<(), String> {
+    use std::io::Write;
+    use tauri_plugin_fs::{FsExt, OpenOptions};
+    let mut opts = OpenOptions::new();
+    opts.read(false).write(true).truncate(true);
+    let mut file = app.fs().open(target, opts).map_err(|e| e.to_string())?;
+    file.write_all(contents.as_bytes()).map_err(|e| e.to_string())?;
+    file.flush().map_err(|e| e.to_string())
+}
+
+/// Saves text produced by the app (JSON backups, CSV exports) through the native "Save as" dialog
+/// (the system document picker on Android). Returns false when the user cancels.
 #[tauri::command]
 async fn save_file(app: tauri::AppHandle, file_name: String, contents: String) -> Result<bool, String> {
     let name = safe_file_name(&file_name);
@@ -51,8 +72,7 @@ async fn save_file(app: tauri::AppHandle, file_name: String, contents: String) -
     let Some(target) = picked else {
         return Ok(false);
     };
-    let path = target.into_path().map_err(|e| e.to_string())?;
-    std::fs::write(&path, contents).map_err(|e| e.to_string())?;
+    write_picked(&app, target, &contents)?;
     Ok(true)
 }
 
@@ -69,17 +89,30 @@ fn browser_args(extra: Option<String>) -> Option<String> {
         .map(|e| format!("{WRY_DEFAULT_ARGS} {e}"))
 }
 
+/// True for the app's own pages (and the blank / in-memory documents a WebView creates on its own).
+#[cfg(any(mobile, test))]
+fn stays_in_app(url: &tauri::Url) -> bool {
+    matches!(url.scheme(), "tauri" | "about" | "blob" | "data") || url.host_str() == Some("tauri.localhost")
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        // one window only: a second launch focuses the running app (both would share one database)
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
-        }))
+    let builder = tauri::Builder::default();
+    // one window only: a second launch focuses the running app (both would share one database)
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+    }));
+    // reminders delivered by the system while the app is closed; content:// access for the document picker
+    #[cfg(target_os = "android")]
+    let builder = builder
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_fs::init());
+    builder
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![save_file])
         // the main window is declared in tauri.conf.json with "create": false and built here
@@ -95,7 +128,14 @@ pub fn run() {
             if let Some(args) = browser_args(std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok()) {
                 config.additional_browser_args = Some(args);
             }
-            tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
+            let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+            // On a phone the page is the whole app: it must never be replaced by another site or by an
+            // error page for a `tel:` link. External links are handed to the system by the page itself
+            // (MainActivity.openExternal); this refuses whatever slips through. Debug builds are left
+            // alone so the development server keeps working.
+            #[cfg(mobile)]
+            let window = window.on_navigation(|url| cfg!(debug_assertions) || stays_in_app(url));
+            window.build()?;
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -104,13 +144,27 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{browser_args, safe_file_name, WRY_DEFAULT_ARGS};
+    use super::{browser_args, safe_file_name, stays_in_app, WRY_DEFAULT_ARGS};
 
     #[test]
     fn strips_directories() {
         assert_eq!(safe_file_name("../../evil.json"), "evil.json");
         assert_eq!(safe_file_name("backup-1405.json"), "backup-1405.json");
         assert_eq!(safe_file_name(""), "daftar-export.txt");
+    }
+
+    #[test]
+    fn only_the_apps_own_pages_may_load_in_the_mobile_window() {
+        let ok = |u: &str| stays_in_app(&tauri::Url::parse(u).unwrap());
+        assert!(ok("http://tauri.localhost/dashboard"));
+        assert!(ok("https://tauri.localhost/"));
+        assert!(ok("tauri://localhost/"));
+        assert!(ok("about:blank"));
+        assert!(!ok("tel:09121234567"));
+        assert!(!ok("mailto:a@b.ir"));
+        assert!(!ok("https://wa.me/989121234567"));
+        assert!(!ok("http://tauri.localhost.evil.example/"));
+        assert!(!ok("https://example.com/?next=tauri.localhost"));
     }
 
     #[test]

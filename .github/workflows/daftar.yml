@@ -2,7 +2,7 @@ name: daftar — verify & Windows desktop build
 
 on:
   push:
-    branches: [claude/blissful-pasteur-1hycbe, main]
+    branches: [claude/blissful-pasteur-1hycbe, feature/android-app, main]
     paths: ['daftar/**', '.github/workflows/daftar.yml']
   workflow_dispatch:
 

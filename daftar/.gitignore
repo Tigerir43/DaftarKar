@@ -8,3 +8,9 @@ playwright-report
 .smoke*.mjs
 /out
 /desktop-e2e/results
+/android-e2e/results
+/android-release
+/android-release-fixed
+*.jks
+*.keystore
+keystore.properties

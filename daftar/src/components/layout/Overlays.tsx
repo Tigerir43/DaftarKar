@@ -38,6 +38,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/States';
 import { TONE_DOT } from '@/components/ui/Badge';
 import { toUserMessage } from '@/lib/errors';
+import { notifications } from '@/platform/notifications';
 import type { FormRequest } from '@/components/forms/types';
 
 // ============================================================ confirm
@@ -354,7 +355,8 @@ export function ReminderWatcher() {
           action: { label: 'انجام شد', onClick: () => completeReminder(r.id) },
           cancel: { label: 'یک ساعت بعد', onClick: () => snoozeReminder(r.id, 60) },
         });
-        if (settings.systemNotifications && 'Notification' in window && Notification.permission === 'granted') {
+        // on Android the system already delivers this reminder (scheduled ahead, see NativeBridge)
+        if (!notifications.background && settings.systemNotifications && 'Notification' in window && Notification.permission === 'granted') {
           try {
             new Notification(r.title, { body: r.notes || 'یادآوری دفتر کار', lang: 'fa', dir: 'rtl', tag: r.id });
           } catch {

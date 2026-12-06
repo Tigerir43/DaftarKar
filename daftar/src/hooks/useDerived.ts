@@ -41,11 +41,15 @@ function useLinkData() {
 
 const attentionInputMemo = memoizeLast((links: LinkArrays, settings: ReturnType<typeof useSettings>) => ({ ...links, settings }));
 
+/** Everything the attention list and the notification plan are derived from (stable identity between data changes). */
+export function useAttentionInput() {
+  const settings = useSettings();
+  return attentionInputMemo(stableLinks(useLinkData()), settings);
+}
+
 export function useAttention() {
   const today = useToday();
-  const settings = useSettings();
-  const links = stableLinks(useLinkData());
-  return attentionMemo(attentionInputMemo(links, settings), today);
+  return attentionMemo(useAttentionInput(), today);
 }
 
 type LinkArrays = ReturnType<typeof LINK_SELECTOR>;

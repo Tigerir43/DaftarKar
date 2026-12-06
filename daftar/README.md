@@ -34,6 +34,7 @@ fall back to `index.html` for unknown paths (the service worker also does this o
 ```bash
 npm test             # unit + integration + component tests (Vitest, fake-indexeddb)
 npm run test:e2e     # Playwright end-to-end, desktop and mobile (builds & serves the app)
+npm run test:android # the Android app on a connected emulator (see docs/ANDROID.md)
 ```
 
 * **Unit / integration (62 tests)** — Jalali conversion (round‑trips 8 years of days), date ranges, money parsing
@@ -74,6 +75,29 @@ after closing/reopening and after re‑installing, backup export + wipe + restor
   Uninstalling keeps it too unless "delete app data" is ticked in the uninstaller.
 * **Backups** are saved with the native Windows «Save as» dialog; restore uses the normal file picker.
 * A second launch focuses the already‑open window (one window per database).
+
+## Android app
+
+The same app also ships as an Android application («دفتر کار», package `ir.daftar.mobile`, Android 7.0+) built
+with Tauri 2 for Android — the React app, domain logic and IndexedDB database are shared, not copied.
+Full guide in Persian (install, backup, notifications, build, signing, limitations): **[docs/ANDROID.md](docs/ANDROID.md)**.
+
+```bash
+npm run android:build     # needs JDK 17, the Android SDK + NDK and the Rust Android targets
+npm run android:collect   # → android-release/Daftar-<version>-android.apk + .sha256
+```
+
+* **Platform layer** — `src/platform/` (`env`, `files`, `notifications`, `lifecycle`) is the only place that knows
+  whether the app runs in a browser, on Windows or on Android.
+* **Notifications** — due dates, instalments, follow‑ups, deadlines and reminders are scheduled through the system
+  (AlarmManager) so they arrive while the app is closed, and are reconciled with the database on every launch and
+  data change (`src/domain/notificationPlan.ts`). No exact‑alarm permission: delivery can be a few minutes late.
+* **Files** — backups and CSV exports are written through the system document picker (Storage Access Framework);
+  the app holds no storage permission and no `INTERNET` permission.
+* **Identity and versioning** — `src-tauri/tauri.android.conf.json` overrides the identifier (`ir.daftar.mobile`) and
+  version (`1.1.2`) for Android only; the Windows app keeps `ir.daftar.desktop` and `1.0.0` from `tauri.conf.json`.
+* **CI** — `.github/workflows/daftar-android.yml` builds the APK, checks its identity and permissions, and runs
+  `android-e2e/` on an emulator. Windows and Android data are separate; moving between them is done with a backup file.
 
 ## Architecture
 

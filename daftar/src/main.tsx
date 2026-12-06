@@ -5,7 +5,7 @@ import './styles/index.css';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import { toUserMessage } from '@/lib/errors';
-import { isDesktop } from '@/lib/desktop';
+import { isNativeShell } from '@/platform/env';
 
 // Safety net: an action whose promise was not handled locally (e.g. a menu item calling a service)
 // must never fail silently — show the Persian message (validation errors carry a user-safe text).
@@ -22,7 +22,7 @@ createRoot(document.getElementById('root')!).render(
 );
 
 // offline support: register the service worker in production builds
-// (the desktop app already serves every file locally, so it needs none)
-if (import.meta.env.PROD && 'serviceWorker' in navigator && !isDesktop) {
+// (the desktop and Android apps already serve every file locally, so they need none)
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !isNativeShell) {
   import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch((e) => logger.warn('ثبت سرویس‌ورکر ناموفق بود', e));
 }

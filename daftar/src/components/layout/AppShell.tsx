@@ -1,7 +1,7 @@
 import { Suspense, useEffect } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Bell, FlaskConical, LayoutDashboard, Menu, Moon, MoreHorizontal, Plus, Search, SquareCheckBig, Sun, Wallet, X, FolderKanban } from 'lucide-react';
+import { Bell, FlaskConical, LayoutDashboard, Menu, Moon, MoreHorizontal, Plus, Search, Sun, Users, Wallet, X, FolderKanban } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { faDigits } from '@/lib/digits';
 import { formatJalali } from '@/lib/dates';
@@ -17,14 +17,15 @@ import { NAV_GROUPS } from './nav';
 import { switchMode } from '@/app/mode';
 import { FormHost } from '@/components/forms/FormHost';
 import { ConfirmHost, NotificationsPanel, QuickAddDialog, ReminderWatcher, SearchDialog, Shortcuts } from './Overlays';
+import { NativeBridge } from '@/app/NativeBridge';
 
-function Brand() {
+function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <NavLink to="/dashboard" className="flex items-center gap-2.5 px-2">
       <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg font-black text-white shadow-sm">د</span>
       <span>
         <span className="block text-[0.95rem] font-bold leading-tight">دفتر کار</span>
-        <span className="block text-[0.7rem] text-fg-subtle">مدیریت کسب‌وکار شخصی</span>
+        <span className={cn('block text-[0.7rem] text-fg-subtle', compact && 'max-sm:hidden')}>مدیریت کسب‌وکار شخصی</span>
       </span>
     </NavLink>
   );
@@ -85,13 +86,13 @@ function Topbar() {
   const today = useToday();
   const unread = useAttention().length;
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-line bg-bg pt-[env(safe-area-inset-top)] lg:bg-bg/85 lg:backdrop-blur-md">
       <div className="flex h-16 items-center gap-2 px-4 lg:px-8">
         <IconButton label="منو" className="lg:hidden" onClick={() => ui.setMobileNavOpen(true)}>
           <Menu className="size-5" />
         </IconButton>
         <div className="lg:hidden">
-          <Brand />
+          <Brand compact />
         </div>
         <button
           type="button"
@@ -129,30 +130,43 @@ function Topbar() {
   );
 }
 
+/** The four places a phone user opens most; everything else is one tap away under «بیشتر». */
 const BOTTOM = [
-  { to: '/dashboard', label: 'داشبورد', icon: LayoutDashboard },
-  { to: '/finance', label: 'مالی', icon: Wallet },
-  { to: '/projects', label: 'پروژه‌ها', icon: FolderKanban },
-  { to: '/tasks', label: 'تسک‌ها', icon: SquareCheckBig },
+  { to: '/dashboard', label: 'داشبورد', icon: LayoutDashboard, also: [] as string[] },
+  { to: '/finance', label: 'مالی', icon: Wallet, also: [] },
+  { to: '/customers', label: 'مشتریان', icon: Users, also: ['/leads', '/follow-ups'] },
+  { to: '/projects', label: 'پروژه‌ها', icon: FolderKanban, also: [] },
 ];
+
+const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
 function BottomNav() {
   const setMobileNavOpen = useUI((s) => s.setMobileNavOpen);
+  const { pathname } = useLocation();
+  const badges = useNavBadges();
+  const current = BOTTOM.find((b) => [b.to, ...b.also].some((base) => under(pathname, base)));
+  // sections that live under «بیشتر» and are waiting for the user (the customers tab shows its own follow-ups)
+  const moreCount = badges.tasks + badges.reminders + badges.growth;
+  const item = 'relative flex h-16 w-full flex-col items-center justify-center gap-1 text-[0.7rem] font-medium';
+  const dot = <span className="absolute top-2.5 left-1/2 ms-2.5 size-2 rounded-full bg-danger ring-2 ring-surface" aria-hidden />;
   return (
-    <nav aria-label="منوی پایین" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+    <nav aria-label="منوی پایین" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul className="grid grid-cols-5">
         {BOTTOM.map((b) => (
           <li key={b.to}>
-            <NavLink to={b.to} className={({ isActive }) => cn('flex h-16 flex-col items-center justify-center gap-1 text-[0.7rem] font-medium', isActive ? 'text-primary-ink' : 'text-fg-subtle')}>
+            <Link to={b.to} aria-current={current === b ? 'page' : undefined} className={cn(item, current === b ? 'text-primary-ink' : 'text-fg-subtle')}>
               <b.icon className="size-5" aria-hidden />
-              {b.label}
-            </NavLink>
+              <span>{b.label}</span>
+              {b.to === '/customers' && badges.followups > 0 && dot}
+            </Link>
           </li>
         ))}
         <li>
-          <button type="button" onClick={() => setMobileNavOpen(true)} className="flex h-16 w-full flex-col items-center justify-center gap-1 text-[0.7rem] font-medium text-fg-subtle">
+          <button type="button" onClick={() => setMobileNavOpen(true)} className={cn(item, current ? 'text-fg-subtle' : 'text-primary-ink')}>
             <MoreHorizontal className="size-5" aria-hidden />
-            بیشتر
+            <span>بیشتر</span>
+            {moreCount > 0 && dot}
+            {moreCount > 0 && <span className="sr-only">{faDigits(moreCount)} مورد نیازمند توجه</span>}
           </button>
         </li>
       </ul>
@@ -231,6 +245,7 @@ export function AppShell() {
       <BottomNav />
       <MobileDrawer />
       <Shortcuts />
+      <NativeBridge />
       <ReminderWatcher />
       <QuickAddDialog />
       <SearchDialog />
