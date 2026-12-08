@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- the app's background in the light theme (src/styles/index.css: bg) -->
-    <color name="app_background">#FFF5F6FA</color>
-    <color name="brand">#FF4F46E5</color>
-</resources>

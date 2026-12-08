@@ -1,3 +1,0 @@
-# shell scripts and the Gradle wrapper must keep Unix line endings on every machine
-*.sh text eol=lf
-gradlew text eol=lf

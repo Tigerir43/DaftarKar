@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- development only: `tauri android dev` loads the page from the Vite server on the computer -->
-    <uses-permission android:name="android.permission.INTERNET" />
-</manifest>
